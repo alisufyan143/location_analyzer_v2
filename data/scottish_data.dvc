@@ -1,0 +1,6 @@
+outs:
+- md5: c2b1b1cf95654244225b5aa81cb16290.dir
+  size: 1615191232
+  nfiles: 105
+  hash: md5
+  path: scottish_data

@@ -1,0 +1,5 @@
+outs:
+- md5: d2a83c353b80d2c1a7c772c46eca4aa3
+  size: 66340025
+  hash: md5
+  path: wp.zip

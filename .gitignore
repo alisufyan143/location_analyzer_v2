@@ -207,26 +207,43 @@ marimo/_lsp/
 __marimo__/
 test_proxy_browser.py
 test_proxy_check.py
-/data/
+
+# --- Project ---
+# Large payloads are gitignored by `dvc add` (appends paths automatically).
+# Do NOT blanket-ignore /data /models /Dataset — that hides *.dvc pointers.
+
+# Local caches / empty runtime dirs (not DVC outs)
+data/cache/
+data/output/
+data/plots/
+data/demographic_data/
+
+# Notebooks: track training notebook; ignore heavy local artifacts
+notebooks/wandb/
+notebooks/catboost_info/
+notebooks/.ipynb_checkpoints/
+notebooks/*.db
+notebooks/Machine_Learning_Pipeline copy.ipynb
+
+# Frontend
 node_modules/
-# Scripts
-scripts/*
-!scripts/run_v3_pipeline.py
-!scripts/test_v3_api.py
-!scripts/engineer_brand_maturity.py
-!scripts/cpi_stage*.py
+frontend/node_modules/
+frontend/dist/
+frontend/.env
 
-
-xgboost_model_without_crystal_radius_1.61_april_2025.pkl
-debug_import.py
-pytest_error.txt
-models/*.pkl
-THING TO INCLUDE !!!!
-Artifacts/
-notebooks/
-location_analyzer.db
-Dataset/
+# Local / ephemeral
 tmp/
-models/
+logs/
 .vscode/
 XAI_Diagrams/
+Artifacts/
+.pytest_cache/
+location_analyzer.db
+pytest_error.txt
+debug_import.py
+xgboost_model_without_crystal_radius_1.61_april_2025.pkl
+
+# DVC (commit .dvc/config, *.dvc, dvc.lock; ignore local cache)
+.dvc/tmp/
+.dvc/cache/
+/Dataset

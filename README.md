@@ -28,15 +28,16 @@ Location-Analyzer-Prediction/
 ├── frontend/                     # ⚛️ React Dashboard (Vite + Recharts)
 │   ├── src/App.jsx               # Main SPA (Ngrok/Proxy agnostic URL routing)
 │   └── vite.config.js            # Internal Reverse Proxy Router
-├── models/production/            # 🏋️‍♂️ V4 Final Assets (CatBoost, TabNet.zip, ExtraTrees, Preprocessor)
+├── models/v4/                    # V4 ensemble (ET + TabNet + CatBoost + zero-weight members)
+├── alembic/                      # App DB migrations (PostgreSQL-ready)
 ├── src/location_analyzer/
-│   ├── api/                      # ⚡ FastAPI Service Layer (routes.py)
-│   ├── ml/                       # 🧠 V4 Live Inference Engine (predict.py)
-│   ├── data/                     # 🗄️ SQLAlchemy ORM (models.py) & Ingestion Logic 
-│   ├── pipeline/                 # ⚙️ Real-time feature assembly and geo-scraping
-│   └── config.py                 # Configuration Matrix (points to models/production)
-└── data/uk_data/                 # 📂 Master Data Backbone
-    └── uk_master.db              # 🇬🇧 Unified SQlite (Spatial cache & Base Maturity Anchors)
+│   ├── api/                      # FastAPI Service Layer (routes.py)
+│   ├── ml/                       # V4 Live Inference Engine (predict.py)
+│   ├── data/                     # SQLAlchemy ORM + UnitedResolver (offline UK)
+│   ├── pipeline/                 # Feature assembly (zero-scraper → uk_master.db)
+│   └── config.py                 # models/v4 + DATABASE_URL
+└── data/uk_data/                 # Master data (DVC)
+    └── uk_master.db              # Offline UK spatial + demographics backbone
 ```
 
 ---
@@ -49,7 +50,10 @@ The V4 pipeline strictly requires the `location_analyzer_v3` conda environment f
 
 ```bash
 conda activate location_analyzer_v3
+dvc pull   # restore models, uk_master.db, Dataset, training CSV from local DVC remote
 ```
+
+Large artifacts are versioned with **DVC** (remote: `D:\dvc-storage\location-analyzer`). See [`docs/dvc_workflow.md`](docs/dvc_workflow.md) for PostgreSQL dumps, Alembic, and `dvc add`/`dvc push`.
 
 ### 2. Boot the Edge Intelligence (FastAPI Backend)
 
