@@ -10,12 +10,14 @@ Feature Parity Contract (V3 Model):
   - Feature names match exactly: white, non-white, c1/c2, percent_muslim, etc.
 """
 
-import sqlite3
-import os
 import logging
 import math
+import os
 from pathlib import Path
 from typing import Dict, Any, Optional
+
+import psycopg2
+from psycopg2.extras import RealDictCursor
 
 from location_analyzer.config import settings
 from location_analyzer.data.scotland_resolver import ScotlandResolver
@@ -49,23 +51,24 @@ class UnitedResolver:
     """
 
     def __init__(self, db_path: Optional[str] = None):
-        if db_path:
-            self.db_path = db_path
-        else:
-            root = Path(__file__).resolve().parents[3]
-            self.db_path = str(root / "data" / "uk_data" / "uk_master.db")
-
+        # db_path kept for API compatibility; geo data is read from DATABASE_URL (Postgres).
+        self.db_path = db_path
         self._conn = None
         self._scotland_resolver = None
 
     def _get_conn(self):
-        """Lazy database connection."""
-        if self._conn is None:
-            if not os.path.exists(self.db_path):
-                logger.error(f"Master UK database not found at {self.db_path}")
+        """Lazy Postgres connection (schemas geo + app)."""
+        if self._conn is None or self._conn.closed:
+            try:
+                self._conn = psycopg2.connect(
+                    settings.database.url,
+                    cursor_factory=RealDictCursor,
+                    options="-csearch_path=geo,app,public",
+                )
+                self._conn.autocommit = True
+            except Exception as e:
+                logger.error("Failed to connect to Postgres geo/app DB: %s", e)
                 return None
-            self._conn = sqlite3.connect(self.db_path)
-            self._conn.row_factory = sqlite3.Row
         return self._conn
 
     def _get_scotland_resolver(self):
@@ -88,7 +91,7 @@ class UnitedResolver:
             cursor = conn.cursor()
 
             # 1. Resolve Geography
-            cursor.execute("SELECT * FROM postcode_index WHERE postcode_clean = ?", (pc_clean,))
+            cursor.execute("SELECT * FROM postcode_index WHERE postcode_clean = %s", (pc_clean,))
             geo = cursor.fetchone()
 
             if not geo:
@@ -129,8 +132,8 @@ class UnitedResolver:
                     mi.total_annual_income as avg_household_income
                 FROM census_data c
                 LEFT JOIN area_metrics am ON am.area_code = c.oa_code
-                LEFT JOIN msoa_income mi ON mi.msoa_code = ?
-                WHERE c.oa_code = ?
+                LEFT JOIN msoa_income mi ON mi.msoa_code = %s
+                WHERE c.oa_code = %s
             """
             cursor.execute(query, (msoa, oa))
             data = cursor.fetchone()
@@ -148,7 +151,7 @@ class UnitedResolver:
                     distance_to_mcdonalds_kfc_mi,
                     distance_to_nearest_station_mi
                 FROM postcode_distances 
-                WHERE postcode_clean = ?
+                WHERE postcode_clean = %s
             """
             cursor.execute(query_dist, (pc_clean,))
             row_dist = cursor.fetchone()
@@ -208,7 +211,7 @@ class UnitedResolver:
 
         try:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM postcode_index WHERE postcode_clean = ?", (pc_clean,))
+            cursor.execute("SELECT * FROM postcode_index WHERE postcode_clean = %s", (pc_clean,))
             geo = cursor.fetchone()
             if not geo:
                 return {}
@@ -240,7 +243,7 @@ class UnitedResolver:
         lsoa = geo['lsoa21']
 
         # Fetch census row
-        cursor.execute("SELECT * FROM census_data WHERE oa_code = ?", (oa,))
+        cursor.execute("SELECT * FROM census_data WHERE oa_code = %s", (oa,))
         census = cursor.fetchone()
         if not census:
             return {}
@@ -248,7 +251,7 @@ class UnitedResolver:
         pop = census['population'] or 1
 
         # Fetch income
-        cursor.execute("SELECT total_annual_income FROM msoa_income WHERE msoa_code = ?", (msoa,))
+        cursor.execute("SELECT total_annual_income FROM msoa_income WHERE msoa_code = %s", (msoa,))
         income_row = cursor.fetchone()
         income_pa = int(income_row['total_annual_income']) if income_row else 0
 
@@ -285,7 +288,7 @@ class UnitedResolver:
         """Build display data for Northern Ireland from ni_census_data."""
         oa = geo['oa21']  # DZ code stored here
 
-        cursor.execute("SELECT * FROM ni_census_data WHERE dz_code = ?", (oa,))
+        cursor.execute("SELECT * FROM ni_census_data WHERE dz_code = %s", (oa,))
         data = cursor.fetchone()
         if not data:
             return {}
@@ -325,23 +328,18 @@ class UnitedResolver:
         }
         return display
 
-    def _resolve_ni_features(self, geo: sqlite3.Row, postcode: str, outercode: str, lat: float, lon: float, cursor: sqlite3.Cursor) -> Dict[str, Any]:
+    def _resolve_ni_features(self, geo: Any, postcode: str, outercode: str, lat: float, lon: float, cursor: Any) -> Dict[str, Any]:
         """Specific logic for Northern Ireland Data Zone (DZ) resolution."""
         features = self._resolve_ni_features_core(geo, postcode, outercode, lat, lon, cursor)
         
-        # V4 Parity: Pull ethnic_diversity_index & workplace_to_resident_ratio
-        # from location_analyzer.db (ingested via NI Census Protocol)
+        # V4 Parity: Pull ethnic_diversity_index & workplace_to_resident_ratio from app schema
         try:
-            root = Path(__file__).resolve().parents[3]
-            app_db = str(root / "data" / "location_analyzer.db")
-            app_conn = sqlite3.connect(app_db)
-            app_conn.row_factory = sqlite3.Row
-            row = app_conn.execute(
+            cursor.execute(
                 "SELECT ethnic_diversity_index, workplace_to_resident_ratio, rateable_value "
-                "FROM postcode_area_demographics WHERE postcode = ?",
-                (postcode,)
-            ).fetchone()
-            app_conn.close()
+                "FROM app.postcode_area_demographics WHERE postcode = %s",
+                (postcode,),
+            )
+            row = cursor.fetchone()
             if row:
                 features["ethnic_diversity_index"] = row["ethnic_diversity_index"]
                 features["workplace_to_resident_ratio"] = row["workplace_to_resident_ratio"]
@@ -359,12 +357,12 @@ class UnitedResolver:
             
         return features
 
-    def _resolve_ni_features_core(self, geo: sqlite3.Row, postcode: str, outercode: str, lat: float, lon: float, cursor: sqlite3.Cursor) -> Dict[str, Any]:
+    def _resolve_ni_features_core(self, geo: Any, postcode: str, outercode: str, lat: float, lon: float, cursor: Any) -> Dict[str, Any]:
         """Specific logic for Northern Ireland Data Zone (DZ) resolution."""
         oa = geo['oa21']  # Data Zone code is stored in oa21 column
         
         query = """
-            SELECT * FROM ni_census_data WHERE dz_code = ?
+            SELECT * FROM ni_census_data WHERE dz_code = %s
         """
         cursor.execute(query, (oa,))
         data = cursor.fetchone()
@@ -408,12 +406,12 @@ class UnitedResolver:
         
         return features
 
-    def _resolve_nearest_transport(self, lat: float, lon: float, cursor: sqlite3.Cursor) -> Dict[str, Any]:
+    def _resolve_nearest_transport(self, lat: float, lon: float, cursor: Any) -> Dict[str, Any]:
         """Spatial search for the nearest transport node."""
         query = """
             SELECT
                 common_name, stop_type, latitude, longitude,
-                ((latitude - ?) * (latitude - ?) + (longitude - ?) * (longitude - ?)) as dist_sq
+                ((latitude - %s) * (latitude - %s) + (longitude - %s) * (longitude - %s)) as dist_sq
             FROM transport_nodes
             ORDER BY dist_sq ASC
             LIMIT 1
@@ -433,11 +431,11 @@ class UnitedResolver:
 
         # Count stations within ~1.5 mile bounding box
         cursor.execute("""
-            SELECT COUNT(*) FROM transport_nodes
-            WHERE latitude BETWEEN ? AND ?
-            AND longitude BETWEEN ? AND ?
+            SELECT COUNT(*) AS cnt FROM transport_nodes
+            WHERE latitude BETWEEN %s AND %s
+            AND longitude BETWEEN %s AND %s
         """, (lat - 0.02, lat + 0.02, lon - 0.03, lon + 0.03))
-        nearby_count = cursor.fetchone()[0]
+        nearby_count = cursor.fetchone()["cnt"]
 
         # Map NaPTAN code to human-readable type
         raw_type = node['stop_type'] or "Unknown"
@@ -468,9 +466,9 @@ class UnitedResolver:
         if distance_mi < 1.0:  return 4
         return 1
 
-    def _get_occupation_data(self, geo_code: str, cursor: sqlite3.Cursor) -> Dict[str, Any]:
+    def _get_occupation_data(self, geo_code: str, cursor: Any) -> Dict[str, Any]:
         """Fetches occupation breakdown from the local census_occupation table (E&W)."""
-        cursor.execute("SELECT * FROM census_occupation WHERE geo_code = ?", (geo_code,))
+        cursor.execute("SELECT * FROM census_occupation WHERE geo_code = %s", (geo_code,))
         row = cursor.fetchone()
         if not row:
             return {}
@@ -489,9 +487,9 @@ class UnitedResolver:
             }
         }
 
-    def _get_ni_occupation_data(self, dz_code: str, ni_census_row: sqlite3.Row, cursor: sqlite3.Cursor) -> Dict[str, Any]:
+    def _get_ni_occupation_data(self, dz_code: str, ni_census_row: Any, cursor: Any) -> Dict[str, Any]:
         """Merges NISRA Social Grade with ingested student/unemployment counts for NI."""
-        cursor.execute("SELECT * FROM census_occupation WHERE geo_code = ?", (dz_code,))
+        cursor.execute("SELECT * FROM census_occupation WHERE geo_code = %s", (dz_code,))
         row = cursor.fetchone()
         
         # Calculate percentages from raw counts in ni_census_row for social grade
@@ -516,14 +514,14 @@ class UnitedResolver:
             }
         }
 
-    def _get_nearby_amenities(self, lat: float, lon: float, cursor: sqlite3.Cursor) -> Dict[str, Any]:
+    def _get_nearby_amenities(self, lat: float, lon: float, cursor: Any) -> Dict[str, Any]:
         """Spatial lookup for restaurants and pubs within ~1km."""
         # 1km bounding box approx (0.01 deg lat, 0.02 deg lon)
         query = """
             SELECT name, type, latitude, longitude
             FROM amenities
-            WHERE latitude BETWEEN ? AND ?
-            AND longitude BETWEEN ? AND ?
+            WHERE latitude BETWEEN %s AND %s
+            AND longitude BETWEEN %s AND %s
         """
         cursor.execute(query, (lat - 0.01, lat + 0.01, lon - 0.015, lon + 0.015))
         rows = cursor.fetchall()
@@ -553,7 +551,7 @@ class UnitedResolver:
 
         return results
 
-    def _calculate_affluence_rating(self, income_pa: float, lsoa: Optional[str], cursor: sqlite3.Cursor) -> str:
+    def _calculate_affluence_rating(self, income_pa: float, lsoa: Optional[str], cursor: Any) -> str:
         """Calculates a 1-10 affluence rating based on UK deciles."""
         # 1. Income Decile (Primary)
         # Thresholds based on MSOA distribution: 25k - 128k (Avg 55k)
@@ -570,7 +568,7 @@ class UnitedResolver:
 
         # 2. IMD Income Score Decile (Secondary - E&W only)
         if lsoa:
-            cursor.execute("SELECT income_score FROM imd_data WHERE lsoa_code = ?", (lsoa,))
+            cursor.execute("SELECT income_score FROM imd_data WHERE lsoa_code = %s", (lsoa,))
             row = cursor.fetchone()
             if row and row['income_score'] is not None:
                 s = row['income_score']

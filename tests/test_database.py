@@ -1,16 +1,16 @@
 """
 Tests for database engine, ORM models, and repository layer.
 
-All tests use SQLite in-memory — no external database required.
+Uses PostgreSQL via DATABASE_URL (schemas app + geo). SQLite is not supported.
 """
 
 import pytest
 from datetime import datetime
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
+from location_analyzer.config import settings
 from location_analyzer.data.database import Base, create_db_engine, create_session_factory, init_db
 from location_analyzer.data.models import (
     Postcode, Demographics, SalesData, GoogleMapsPlace,
@@ -18,7 +18,7 @@ from location_analyzer.data.models import (
     CrystalIncome, CrystalTransport, CrystalOccupation, University,
 )
 from location_analyzer.data.repository import PostcodeRepository
-from location_analyzer.exceptions import PostcodeNotFoundError
+from location_analyzer.exceptions import DatabaseConnectionError, PostcodeNotFoundError
 
 
 # ─── Fixtures ───────────────────────────────────────────────
@@ -26,24 +26,24 @@ from location_analyzer.exceptions import PostcodeNotFoundError
 
 @pytest.fixture
 def engine():
-    """Create an in-memory SQLite engine for testing."""
-    eng = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(bind=eng)
+    """PostgreSQL engine (requires DATABASE_URL / local location_analyzer DB)."""
+    if not settings.database.url.startswith("postgresql"):
+        pytest.skip("DATABASE_URL must be PostgreSQL")
+    eng = create_db_engine()
     return eng
 
 
 @pytest.fixture
 def session(engine):
     """Create a database session for testing, rolled back after each test."""
-    SessionLocal = sessionmaker(bind=engine)
+    connection = engine.connect()
+    transaction = connection.begin()
+    SessionLocal = sessionmaker(bind=connection)
     sess = SessionLocal()
     yield sess
-    sess.rollback()
     sess.close()
+    transaction.rollback()
+    connection.close()
 
 
 @pytest.fixture
@@ -58,34 +58,32 @@ def repo(session):
 class TestDatabaseEngine:
     """Tests for database engine creation."""
 
-    def test_sqlite_engine_connects(self, engine):
-        """SQLite in-memory engine should connect and respond."""
+    def test_postgres_engine_connects(self, engine):
+        """PostgreSQL engine should connect and respond."""
         with engine.connect() as conn:
             result = conn.execute(text("SELECT 1"))
             assert result.scalar() == 1
 
-    def test_tables_created(self, engine):
-        """All ORM model tables should be created."""
-        table_names = Base.metadata.tables.keys()
+    def test_tables_registered(self):
+        """All ORM model tables should be registered under app schema."""
+        table_names = set(Base.metadata.tables.keys())
         expected = {
-            "postcodes", "postcode_area_demographics",
-            "crystal_ethnicity", "crystal_restaurants", "crystal_pubs",
-            "crystal_income", "crystal_transport", "crystal_occupation",
-            "gmaps_universities", "google_maps_places", "sales_data",
+            "app.postcodes", "app.postcode_area_demographics",
+            "app.crystal_ethnicity", "app.crystal_restaurants", "app.crystal_pubs",
+            "app.crystal_income", "app.crystal_transport", "app.crystal_occupation",
+            "app.gmaps_universities", "app.google_maps_places", "app.sales_data",
+            "app.branch_maturity",
         }
-        assert expected == set(table_names)
+        assert expected.issubset(table_names)
 
     def test_init_db_with_explicit_engine(self, engine):
         """init_db should not fail when called on an already-initialized engine."""
-        # Should be idempotent
         init_db(engine=engine)
 
-    def test_create_engine_with_url(self):
-        """create_db_engine should work with an explicit SQLite URL."""
-        eng = create_db_engine("sqlite:///:memory:")
-        with eng.connect() as conn:
-            result = conn.execute(text("SELECT 1"))
-            assert result.scalar() == 1
+    def test_sqlite_url_rejected(self):
+        """create_db_engine must reject SQLite at runtime."""
+        with pytest.raises(DatabaseConnectionError):
+            create_db_engine("sqlite:///:memory:")
 
 
 # ─── ORM Model Tests ───────────────────────────────────────

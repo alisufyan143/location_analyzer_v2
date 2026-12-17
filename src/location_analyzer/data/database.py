@@ -1,13 +1,12 @@
 """
 Database engine and session management.
 
-Supports PostgreSQL (production) and SQLite (development) via DATABASE_URL.
+Runtime is PostgreSQL only (schemas app + geo via DATABASE_URL).
 Uses SQLAlchemy with connection pooling and health checks.
 """
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, Session, DeclarativeBase
-from sqlalchemy.pool import StaticPool
 
 from location_analyzer.config import settings
 from location_analyzer.logging_config import get_logger
@@ -21,14 +20,9 @@ class Base(DeclarativeBase):
     pass
 
 
-def _is_sqlite(url: str) -> bool:
-    """Check if the database URL is SQLite."""
-    return url.startswith("sqlite")
-
-
 def create_db_engine(database_url: str | None = None):
     """
-    Create a SQLAlchemy engine based on the database URL.
+    Create a SQLAlchemy engine for PostgreSQL.
 
     Args:
         database_url: Override the URL from settings. Useful for testing.
@@ -37,45 +31,39 @@ def create_db_engine(database_url: str | None = None):
         SQLAlchemy Engine instance
     """
     url = database_url or settings.database.url
-    logger.info("Creating database engine — %s", "SQLite" if _is_sqlite(url) else "PostgreSQL")
+    if url.startswith("sqlite"):
+        raise DatabaseConnectionError(
+            message=(
+                "SQLite is not supported at runtime. "
+                "Set DATABASE_URL to PostgreSQL (schemas app + geo)."
+            ),
+            details={"url": url},
+        )
+
+    logger.info("Creating database engine — PostgreSQL")
 
     try:
-        if _is_sqlite(url):
-            # SQLite: use StaticPool for thread safety, enable WAL mode
-            engine = create_engine(
-                url,
-                connect_args={"check_same_thread": False},
-                poolclass=StaticPool,
-                echo=False,
-            )
-            # Enable WAL mode and foreign keys for SQLite
-            @event.listens_for(engine, "connect")
-            def _set_sqlite_pragma(dbapi_conn, connection_record):
-                cursor = dbapi_conn.cursor()
-                cursor.execute("PRAGMA journal_mode=WAL")
-                cursor.execute("PRAGMA foreign_keys=ON")
-                cursor.close()
-        else:
-            # PostgreSQL: connection pooling
-            engine = create_engine(
-                url,
-                pool_size=10,
-                max_overflow=20,
-                pool_pre_ping=True,  # Health check before using connection
-                echo=False,
-            )
+        engine = create_engine(
+            url,
+            pool_size=10,
+            max_overflow=20,
+            pool_pre_ping=True,
+            echo=False,
+            connect_args={"options": "-csearch_path=app,geo,public"},
+        )
 
-        # Verify connection
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         logger.info("Database connection verified successfully")
 
         return engine
 
+    except DatabaseConnectionError:
+        raise
     except Exception as e:
         raise DatabaseConnectionError(
             message=f"Failed to connect to database: {e}",
-            details={"url": url.split("@")[-1] if "@" in url else url},  # Hide credentials
+            details={"url": url.split("@")[-1] if "@" in url else url},
         ) from e
 
 

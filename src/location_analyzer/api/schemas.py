@@ -14,8 +14,9 @@ class PredictRequest(BaseModel):
     from_year: Optional[int] = Field(None, ge=2010, le=2030, description="Start year. Defaults to current year.")
     to_month: Optional[int] = Field(None, ge=1, le=12, description="End month (1-12). Defaults to 12 months from now.")
     to_year: Optional[int] = Field(None, ge=2010, le=2030, description="End year. Defaults to 12 months from now.")
-    inflate_sales: bool = Field(False, description="If true, adds weekly inflation adjustment to predictions.")
-    inflate_amount: Optional[float] = Field(None, ge=0, description="Weekly inflation amount in £. Used only when inflate_sales is true.")
+    # Kept for API compatibility; ignored — predictions are model-raw (no post-hoc £ pads).
+    inflate_sales: bool = Field(False, description="Deprecated/ignored. No longer adjusts predictions.")
+    inflate_amount: Optional[float] = Field(None, ge=0, description="Deprecated/ignored. No longer adjusts predictions.")
     
     # [V4 Integration] Situational & Contextual Overrides
     is_logistics_strike: bool = Field(False, description="Simulate a logistics/supply chain strike.")

@@ -1,0 +1,1713 @@
+{
+  "source": "D:\\Location-Analyzer-Prediction-\\data\\uk_data\\uk_master.db",
+  "size_mb": 993.88,
+  "tables": {
+    "alembic_version": {
+      "rows": 0,
+      "columns": [
+        {
+          "name": "version_num",
+          "type": "VARCHAR(32)",
+          "notnull": true,
+          "pk": true
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_alembic_version_1"
+      ]
+    },
+    "amenities": {
+      "rows": 165743,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "latitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_amenity_type",
+        "idx_amenity_geo"
+      ]
+    },
+    "area_metrics": {
+      "rows": 249819,
+      "columns": [
+        {
+          "name": "area_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "rateable_value",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "workplace_ratio",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "diversity_index",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_area_metrics_1"
+      ]
+    },
+    "branch_maturity": {
+      "rows": 74,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "branch_name",
+          "type": "VARCHAR(255)",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "last_known_date",
+          "type": "DATETIME",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "base_days_since_open",
+          "type": "INTEGER",
+          "notnull": true,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "ix_branch_maturity_branch_name",
+        "ix_maturity_branch_postcode",
+        "ix_branch_maturity_postcode"
+      ]
+    },
+    "census_data": {
+      "rows": 188880,
+      "columns": [
+        {
+          "name": "oa_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "population",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "households",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_eth",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "muslim_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_rel",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "unemployed_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_eco",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "ab_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "c1c2_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "de_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "nssec_total",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "non_white",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "percent_muslim",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "unemployment_rate",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "working",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "unemployed",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "ab",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "c1c2",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "de",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_oa_census"
+      ]
+    },
+    "census_occupation": {
+      "rows": 192660,
+      "columns": [
+        {
+          "name": "geo_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "managerial_professional",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "intermediate",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "routine_manual",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "never_worked",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "full_time_students",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_occ_geo"
+      ]
+    },
+    "crystal_ethnicity": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "ethnicity",
+          "type": "JSON",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_crystal_ethnicity_1"
+      ]
+    },
+    "crystal_income": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "income",
+          "type": "JSON",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_crystal_income_1"
+      ]
+    },
+    "crystal_occupation": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "occupation",
+          "type": "JSON",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_crystal_occupation_1"
+      ]
+    },
+    "crystal_pubs": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "pubs",
+          "type": "JSON",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_crystal_pubs_1"
+      ]
+    },
+    "crystal_restaurants": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "restaurants",
+          "type": "JSON",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_crystal_restaurants_1"
+      ]
+    },
+    "crystal_transport": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "transport",
+          "type": "JSON",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_crystal_transport_1"
+      ]
+    },
+    "gmaps_universities": {
+      "rows": 0,
+      "columns": [
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "universities",
+          "type": "JSON",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_gmaps_universities_1"
+      ]
+    },
+    "google_maps_places": {
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR(255)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "address",
+          "type": "VARCHAR(500)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "website",
+          "type": "VARCHAR(500)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "phone_number",
+          "type": "VARCHAR(50)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "reviews_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "reviews_average",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "latitude",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "url",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "place_type",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "ix_google_maps_places_postcode",
+        "ix_gmaps_postcode_name"
+      ]
+    },
+    "imd_data": {
+      "rows": 32844,
+      "columns": [
+        {
+          "name": "lsoa_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "income_score",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "employment_score",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_lsoa_imd"
+      ]
+    },
+    "msoa_income": {
+      "rows": 7264,
+      "columns": [
+        {
+          "name": "msoa_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_annual_income",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_msoa_income"
+      ]
+    },
+    "ni_census_data": {
+      "rows": 3780,
+      "columns": [
+        {
+          "name": "dz_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "population",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "households",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "non_white",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "muslim",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_rel",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "working",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "unemployed",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_eco",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "ab",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "c1c2",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "de",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_ni_census_data_1"
+      ]
+    },
+    "poi_mcdonalds_kfc": {
+      "rows": 2403,
+      "columns": [
+        {
+          "name": "latitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "brand",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_poi_mcdonalds_kfc_geo"
+      ]
+    },
+    "poi_mosques": {
+      "rows": 1314,
+      "columns": [
+        {
+          "name": "latitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_poi_mosques_geo"
+      ]
+    },
+    "poi_universities": {
+      "rows": 901,
+      "columns": [
+        {
+          "name": "latitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "name",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_poi_universities_geo"
+      ]
+    },
+    "postcode_area_demographics": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "population",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "households",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "avg_household_income",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "unemployment_rate",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "working",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "unemployed",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "ab",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "c1_c2",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "de",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "non_white",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rateable_value",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "workplace_to_resident_ratio",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "ethnic_diversity_index",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "percent_muslim",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_postcode_area_demographics_1"
+      ]
+    },
+    "postcode_distances": {
+      "rows": 2720556,
+      "columns": [
+        {
+          "name": "postcode_clean",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "distance_to_mcdonalds_kfc_mi",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "distance_to_mosque_mi",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "distance_to_university_mi",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "distance_to_nearest_station_mi",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_pc_dist",
+        "sqlite_autoindex_postcode_distances_1"
+      ]
+    },
+    "postcode_index": {
+      "rows": 5441111,
+      "columns": [
+        {
+          "name": "pcds",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "lad_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "latitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "oa21",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "lsoa21",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "msoa21",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "postcode_clean",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_oa21",
+        "idx_postcode"
+      ]
+    },
+    "postcodes": {
+      "rows": 34,
+      "columns": [
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "outercode",
+          "type": "VARCHAR(5)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "radius",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "address",
+          "type": "VARCHAR(255)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "prediction",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "min_prediction",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "max_prediction",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "latitude",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "dist_station",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "dist_mcd_kfc",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "dist_mosque",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "dist_uni",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "ix_postcodes_outercode",
+        "sqlite_autoindex_postcodes_1"
+      ]
+    },
+    "sales_data": {
+      "rows": 0,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "pk": true
+        },
+        {
+          "name": "branch_name",
+          "type": "VARCHAR(255)",
+          "notnull": true,
+          "pk": false
+        },
+        {
+          "name": "postcode",
+          "type": "VARCHAR(10)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "outercode",
+          "type": "VARCHAR(5)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "source",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "shopname",
+          "type": "VARCHAR(255)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "date",
+          "type": "DATETIME",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "day_of_week",
+          "type": "VARCHAR(10)",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_sale",
+          "type": "FLOAT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "ix_sales_data_postcode",
+        "ix_sales_data_date",
+        "ix_sales_data_branch_name",
+        "ix_sales_branch_date"
+      ]
+    },
+    "scot_census": {
+      "rows": 7392,
+      "columns": [
+        {
+          "name": "dz2022",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "pop",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white_british",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white_irish",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "indian",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "pakistani",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "bangladeshi",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "chinese",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "mixed",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "arab",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rel_christian",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rel_buddhist",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rel_hindu",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rel_jewish",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "muslim",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rel_sikh",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rel_none",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "rel_ns",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "age_20_39",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "age_40_59",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "age_60_79",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "age_80_plus",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "edu_degree",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "edu_fe",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "edu_upper",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "edu_lower",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "edu_none",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "ab",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "c1c2",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "de",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "t16",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "occ_inter",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "occ_routine",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "occ_never",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "occ_student",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_scot_census_1"
+      ]
+    },
+    "scot_income": {
+      "rows": 6975,
+      "columns": [
+        {
+          "name": "data_zone",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "weekly_median_income",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "households",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_scot_income_1"
+      ]
+    },
+    "scot_postcode_index": {
+      "rows": 229708,
+      "columns": [
+        {
+          "name": "postcode_clean",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "dz2022",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "dz11",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_scot_pc",
+        "sqlite_autoindex_scot_postcode_index_1"
+      ]
+    },
+    "scot_simd_indicators": {
+      "rows": 6976,
+      "columns": [
+        {
+          "name": "data_zone",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "total_population",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "working_age_population",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "income_rate",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "employment_rate",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "employment_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "pt_retail",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "pt_gp",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_scot_simd_indicators_1"
+      ]
+    },
+    "scot_simd_ranks": {
+      "rows": 6976,
+      "columns": [
+        {
+          "name": "data_zone",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "simd_rank",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "country_decile",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "sqlite_autoindex_scot_simd_ranks_1"
+      ]
+    },
+    "scot_stations": {
+      "rows": 523,
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "lat",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "lng",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "type",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_scot_station_geo"
+      ]
+    },
+    "sqlite_sequence": {
+      "rows": 2,
+      "columns": [
+        {
+          "name": "name",
+          "type": "",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "seq",
+          "type": "",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": []
+    },
+    "temp_bres": {
+      "rows": 1279,
+      "columns": [
+        {
+          "name": "iz11",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "scaled_rv",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_temp_bres"
+      ]
+    },
+    "temp_dz_iz_11": {
+      "rows": 6976,
+      "columns": [
+        {
+          "name": "dz11",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "iz11",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_temp_iz11_br",
+        "idx_temp_dz11"
+      ]
+    },
+    "temp_eth": {
+      "rows": 188880,
+      "columns": [
+        {
+          "name": "oa_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "total_eth",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "white_count",
+          "type": "INTEGER",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": []
+    },
+    "temp_scot_rv_2011": {
+      "rows": 1279,
+      "columns": [
+        {
+          "name": "iz_code_2011",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "scaled_rv",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_temp_iz11"
+      ]
+    },
+    "transport_nodes": {
+      "rows": 381813,
+      "columns": [
+        {
+          "name": "atco_code",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": true
+        },
+        {
+          "name": "common_name",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "latitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "longitude",
+          "type": "REAL",
+          "notnull": false,
+          "pk": false
+        },
+        {
+          "name": "stop_type",
+          "type": "TEXT",
+          "notnull": false,
+          "pk": false
+        }
+      ],
+      "indexes": [
+        "idx_transport_type",
+        "idx_transport_coords",
+        "sqlite_autoindex_transport_nodes_1"
+      ]
+    }
+  },
+  "classify": {
+    "geo": [
+      "amenities",
+      "area_metrics",
+      "census_data",
+      "census_occupation",
+      "imd_data",
+      "msoa_income",
+      "ni_census_data",
+      "poi_mcdonalds_kfc",
+      "poi_mosques",
+      "poi_universities",
+      "postcode_distances",
+      "postcode_index",
+      "scot_census",
+      "scot_income",
+      "scot_postcode_index",
+      "scot_simd_indicators",
+      "scot_simd_ranks",
+      "scot_stations",
+      "sqlite_sequence",
+      "transport_nodes"
+    ],
+    "app": [
+      "alembic_version",
+      "branch_maturity",
+      "crystal_ethnicity",
+      "crystal_income",
+      "crystal_occupation",
+      "crystal_pubs",
+      "crystal_restaurants",
+      "crystal_transport",
+      "gmaps_universities",
+      "google_maps_places",
+      "postcode_area_demographics",
+      "postcodes",
+      "sales_data"
+    ],
+    "temp": [
+      "temp_bres",
+      "temp_dz_iz_11",
+      "temp_eth",
+      "temp_scot_rv_2011"
+    ]
+  }
+}

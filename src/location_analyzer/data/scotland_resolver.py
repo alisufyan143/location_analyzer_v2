@@ -1,15 +1,17 @@
 """
 Standardized resolver for Scottish location demographics and transport metrics.
 Provides 1:1 parity with legacy scrapers but using official Scottish datasets
-indexed in the local uk_master.db.
+indexed in PostgreSQL schema geo.
 """
 
-import sqlite3
+import logging
 import math
 import os
-import logging
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
+
+import psycopg2
+from psycopg2.extras import RealDictCursor
 
 from location_analyzer.config import settings
 
@@ -18,43 +20,40 @@ logger = logging.getLogger(__name__)
 class ScotlandResolver:
     """
     Critically resolves Scotland-specific features for the V3 ML pipeline.
-    Uses local SQLite indices in uk_master.db (migrated from CSV).
+    Uses Postgres schema geo (migrated from uk_master.db).
     """
 
-    def __init__(self, conn: Optional[sqlite3.Connection] = None):
+    def __init__(self, conn: Optional[Any] = None):
         """
-        Initialize with an optional shared connection. 
-        If not provided, it will open its own connection to uk_master.db.
+        Initialize with an optional shared Postgres connection.
+        If not provided, opens its own connection via DATABASE_URL.
         """
         self.config = settings.scotland
         self._external_conn = conn
         self._local_conn = None
 
-    def _get_conn(self) -> sqlite3.Connection:
+    def _get_conn(self) -> Any:
         if self._external_conn:
             return self._external_conn
-        if self._local_conn is None:
-            # Common path for uk_master.db
-            root = Path(__file__).resolve().parents[3]
-            db_path = str(root / "data" / "uk_data" / "uk_master.db")
-            if not os.path.exists(db_path):
-                # Fallback to current settings if root-relative fails (unlikely in prod)
-                db_path = str(Path(settings.paths.data_dir) / "uk_data" / "uk_master.db")
-            
-            self._local_conn = sqlite3.connect(db_path, check_same_thread=False)
-            self._local_conn.row_factory = sqlite3.Row
+        if self._local_conn is None or getattr(self._local_conn, "closed", True):
+            self._local_conn = psycopg2.connect(
+                settings.database.url,
+                cursor_factory=RealDictCursor,
+                options="-csearch_path=geo,app,public",
+            )
+            self._local_conn.autocommit = True
         return self._local_conn
 
     def is_scottish(self, postcode: str) -> bool:
-        """Determines if a postcode belongs to Scotland via indexed SQLite lookup."""
+        """Determines if a postcode belongs to Scotland via geo.scot_postcode_index."""
         pc_clean = postcode.replace(" ", "").upper()
         conn = self._get_conn()
         cursor = conn.cursor()
         try:
-            cursor.execute("SELECT 1 FROM scot_postcode_index WHERE postcode_clean = ?", (pc_clean,))
+            cursor.execute("SELECT 1 FROM scot_postcode_index WHERE postcode_clean = %s", (pc_clean,))
             return cursor.fetchone() is not None
-        except sqlite3.Error as e:
-            logger.error(f"SQLite error in is_scottish: {e}")
+        except Exception as e:
+            logger.error(f"Postgres error in is_scottish: {e}")
             return False
 
     def get_features(self, postcode: str, lat: Optional[float] = None, lng: Optional[float] = None) -> Dict[str, Any]:
@@ -72,7 +71,7 @@ class ScotlandResolver:
         features = {"postcode": postcode, "dz2011": dz11, "dz2022": dz22}
 
         # 1. Economic (SIMD Indicators & Income) - 2011 Data Zone based
-        cursor.execute("SELECT * FROM scot_simd_indicators WHERE data_zone = ?", (dz11,))
+        cursor.execute("SELECT * FROM scot_simd_indicators WHERE data_zone = %s", (dz11,))
         s = cursor.fetchone()
         if s:
             features["unemployment_rate"] = round(float(s['employment_rate']), 4)
@@ -86,7 +85,7 @@ class ScotlandResolver:
             score = (self._map_acc_score(s["pt_retail"]) + self._map_acc_score(s["pt_gp"])) / 2
             features["Transport_Accessibility_Score"] = int(round(score))
 
-        cursor.execute("SELECT * FROM scot_income WHERE data_zone = ?", (dz11,))
+        cursor.execute("SELECT * FROM scot_income WHERE data_zone = %s", (dz11,))
         i = cursor.fetchone()
         if i:
             features["avg_household_income"] = float(i['weekly_median_income']) * 52
@@ -102,7 +101,7 @@ class ScotlandResolver:
                 am.diversity_index as ethnic_diversity_index
             FROM scot_census c
             LEFT JOIN area_metrics am ON am.area_code = c.dz2022
-            WHERE c.dz2022 = ?
+            WHERE c.dz2022 = %s
         """
         cursor.execute(query, (dz22,))
         c = cursor.fetchone()
@@ -135,7 +134,7 @@ class ScotlandResolver:
                 distance_to_mcdonalds_kfc_mi,
                 distance_to_nearest_station_mi
             FROM postcode_distances 
-            WHERE postcode_clean = ?
+            WHERE postcode_clean = %s
         """
         cursor.execute(query_dist, (pc_clean,))
         row_dist = cursor.fetchone()
@@ -182,13 +181,13 @@ class ScotlandResolver:
         conn = self._get_conn()
         cursor = conn.cursor()
         
-        cursor.execute("SELECT * FROM scot_census WHERE dz2022 = ?", (dz22,))
+        cursor.execute("SELECT * FROM scot_census WHERE dz2022 = %s", (dz22,))
         c = cursor.fetchone()
-        cursor.execute("SELECT * FROM scot_simd_indicators WHERE data_zone = ?", (dz11,))
+        cursor.execute("SELECT * FROM scot_simd_indicators WHERE data_zone = %s", (dz11,))
         s_data = cursor.fetchone()
-        cursor.execute("SELECT * FROM scot_income WHERE data_zone = ?", (dz11,))
+        cursor.execute("SELECT * FROM scot_income WHERE data_zone = %s", (dz11,))
         i_data = cursor.fetchone()
-        cursor.execute("SELECT country_decile FROM scot_simd_ranks WHERE data_zone = ?", (dz11,))
+        cursor.execute("SELECT country_decile FROM scot_simd_ranks WHERE data_zone = %s", (dz11,))
         rank_data = cursor.fetchone()
 
         if not c or not i_data: return {}
@@ -272,10 +271,10 @@ class ScotlandResolver:
         conn = self._get_conn()
         cursor = conn.cursor()
         try:
-            cursor.execute("SELECT dz2022, dz11 FROM scot_postcode_index WHERE postcode_clean = ?", (pc_clean,))
+            cursor.execute("SELECT dz2022, dz11 FROM scot_postcode_index WHERE postcode_clean = %s", (pc_clean,))
             row = cursor.fetchone()
             return {"dz2022": row["dz2022"], "dz2011": row["dz11"]} if row else None
-        except sqlite3.Error:
+        except Exception:
             return None
 
     def _haversine(self, lat1, lon1, lat2, lon2):

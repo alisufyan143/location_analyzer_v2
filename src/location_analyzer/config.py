@@ -22,7 +22,8 @@ load_dotenv()
 class DatabaseSettings(BaseSettings):
     """Database connection settings."""
     
-    url: str = "sqlite:///./data/location_analyzer.db"
+    # Runtime requires PostgreSQL (app + geo schemas). Override via DATABASE_URL.
+    url: str = "postgresql://postgres:root@localhost:5432/location_analyzer"
     db_cache_ttl_days: int = 30
 
     model_config = SettingsConfigDict(env_prefix="DATABASE_")
