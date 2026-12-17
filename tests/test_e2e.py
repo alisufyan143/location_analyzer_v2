@@ -4,11 +4,14 @@ import logging
 
 from sqlalchemy import text
 from location_analyzer.api.main import app
+from location_analyzer.config import settings
 from location_analyzer.data.database import create_db_engine, create_session_factory, init_db
 from location_analyzer.data.models import Base
 from location_analyzer.data.repository import PostcodeRepository
 
 logger = logging.getLogger(__name__)
+
+pytestmark = [pytest.mark.e2e, pytest.mark.slow]
 
 # Valid real-world UK postcodes for Halal Fast Food branches (Fresh Scrapes)
 TEST_POSTCODES = [
@@ -29,8 +32,11 @@ def anyio_backend():
     return "asyncio"
 
 @pytest.fixture(autouse=True)
-def setup_test_db():
-    """Ensure the test database is clean before running E2E tests."""
+def setup_test_db(require_postgres):
+    """Ensure the test database is clean before running E2E tests (Postgres only)."""
+    if settings.database.url.startswith("sqlite"):
+        pytest.skip("E2E tests require PostgreSQL; sqlite is not supported at runtime")
+
     engine = create_db_engine()
     Base.metadata.create_all(engine)  # Explicitly force table creation for the test environment
     
@@ -45,7 +51,7 @@ def setup_test_db():
     
     yield
     
-    # Teardown: Clear the specific test postcodes from SQLite immediately after the test runs
+    # Teardown: Clear the specific test postcodes from DB after the test runs
     with SessionFactory() as session:
         repo = PostcodeRepository(session)
         for pc in TEST_POSTCODES:
@@ -80,7 +86,7 @@ async def test_e2e_full_prediction_pipeline():
             # Validate Core Schema
             assert data["postcode"] == postcode.upper()
             assert "predicted_sales" in data
-            assert data["source"] == "live_scrape", "Expected live_scrape for a fresh DB"
+            assert data["source"] == "offline_resolve", "Expected offline_resolve for a fresh DB"
             
             # Validate Features extracted
             features = data["features"]
@@ -115,7 +121,7 @@ async def test_e2e_full_prediction_pipeline():
             )
             assert response_force.status_code == 200
             data_force = response_force.json()
-            assert data_force["source"] == "live_scrape", "Force refresh must bypass SQLite cache"
+            assert data_force["source"] == "offline_resolve", "Force refresh must bypass DB cache"
         
 @pytest.mark.asyncio
 async def test_e2e_invalid_inputs():

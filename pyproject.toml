@@ -21,7 +21,7 @@ dependencies = [
     "jinja2",
     
     # Database
-    "sqlalchemy",
+    "sqlalchemy>=2.0,<2.1",
     "alembic",
     "psycopg2-binary",
     "aiosqlite",
@@ -82,7 +82,13 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
+    "unit: fast isolated unit tests (no DB, no network, no model artifacts)",
+    "integration: tests that need PostgreSQL or other local services",
+    "api: FastAPI contract / TestClient tests (mocked IO where possible)",
+    "e2e: end-to-end API flows (may use DB; not necessarily live scrapers)",
+    "slow: long-running tests (deselect with '-m \"not slow\"')",
     "live: marks tests that hit live websites (deselect with '-m \"not live\"')",
+    "asyncio: async tests (pytest-asyncio)",
 ]
 asyncio_mode = "auto"
 

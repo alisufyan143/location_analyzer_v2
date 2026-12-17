@@ -1,57 +1,72 @@
-# Use official Python runtime as a parent image
-FROM python:3.11-slim
+# =============================================================================
+# Location Analyzer API — multi-stage, offline inference (no Playwright)
+# =============================================================================
+# Build:  docker compose build api
+# Run:    PYTHONPATH=src  →  uvicorn location_analyzer.api.main:app
+# Models: mount host ./models/v4 after `dvc pull` (not baked into the image)
+# =============================================================================
 
-# Set environment variables
+# ---------- builder ----------
+FROM python:3.11-slim AS builder
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
 
-# Set work directory
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m venv /opt/venv \
+    && pip install --upgrade pip setuptools wheel
+
+COPY requirements-api.txt ./
+
+# CPU PyTorch first (TabNet), then the rest of the API stack
+RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install -r requirements-api.txt
+
+# ---------- runtime ----------
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH=/app/src \
+    ML_V4_MODELS_DIR=models/v4 \
+    UVICORN_HOST=0.0.0.0 \
+    UVICORN_PORT=8000 \
+    UVICORN_WORKERS=1
+
 WORKDIR /app
 
-# Install system dependencies required for Playwright and ML packages
-RUN apt-get update && apt-get install -y \
-    wget \
-    gnupg \
-    libglib2.0-0 \
-    libnss3 \
-    libnspr4 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libcups2 \
-    libdrm2 \
-    libdbus-1-3 \
-    libxcb1 \
-    libxkbcommon0 \
-    libx11-6 \
-    libcomposite1 \
-    libxdamage1 \
-    libxext6 \
-    libxfixes3 \
-    libxrandr2 \
-    libgbm1 \
-    libpango-1.0-0 \
-    libcairo2 \
-    libasound2 \
-    libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libgomp1 \
+        curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 1000 --shell /bin/bash appuser \
+    && mkdir -p /app/logs /app/data /app/models/v4 \
+    && chown -R appuser:appuser /app
 
-# Copy pyproject.toml
-COPY pyproject.toml /app/
+COPY --from=builder /opt/venv /opt/venv
 
-# Install build dependencies and app dependencies
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir -e .
+# Application source + Alembic (migrations run via the `migrate` service)
+COPY --chown=appuser:appuser pyproject.toml alembic.ini ./
+COPY --chown=appuser:appuser alembic ./alembic
+COPY --chown=appuser:appuser src ./src
 
-# Install Playwright Chromium specifically (avoids downloading firefox/webkit to save space)
-RUN playwright install chromium && \
-    playwright install-deps chromium
+USER appuser
 
-# Copy project files
-COPY . /app/
-
-# Expose the API port
 EXPOSE 8000
 
-# Command to run the Fast API app
-CMD ["python", "-m", "uvicorn", "src.location_analyzer.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+
+# Single worker by default (ensemble held in memory). Raise UVICORN_WORKERS carefully.
+CMD ["sh", "-c", "exec uvicorn location_analyzer.api.main:app --host ${UVICORN_HOST} --port ${UVICORN_PORT} --workers ${UVICORN_WORKERS}"]

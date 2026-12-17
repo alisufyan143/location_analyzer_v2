@@ -1,35 +1,25 @@
-# Stage 1: Build the React Application
-FROM node:20-alpine as build
+# Stage 1: Vite / React build
+FROM node:20-alpine AS build
 
 WORKDIR /app
 
-# Install dependencies first for better dockering caching
 COPY package.json package-lock.json ./
-RUN npm install
+RUN npm ci
 
-# Build the application
 COPY . ./
 RUN npm run build
 
-# Stage 2: Serve with Nginx
+# Stage 2: Nginx static + API reverse-proxy
 FROM nginx:alpine
 
-# Copy the build output to replace the default nginx contents
+RUN rm -f /etc/nginx/conf.d/default.conf
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
-# Copy a custom nginx config file to enable React Router (SPA) handling
-RUN rm /etc/nginx/conf.d/default.conf
-RUN echo "server { \
-    listen 80; \
-    location / { \
-    root /usr/share/nginx/html; \
-    index index.html index.htm; \
-    try_files \$uri \$uri/ /index.html; \
-    } \
-    }" > /etc/nginx/conf.d/default.conf
-
-# Expose port 80
 EXPOSE 80
 
-# Start Nginx
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD wget -qO- http://127.0.0.1/nginx-health || exit 1
+
 CMD ["nginx", "-g", "daemon off;"]

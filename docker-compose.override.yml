@@ -1,0 +1,32 @@
+# Local development overlays — auto-merged when you run `docker compose ...`
+# without `-f`. Production VMs should use:
+#   docker compose -f docker-compose.yml --env-file .env up -d
+#
+# This file bind-mounts source for live iteration. Do not use on production.
+
+services:
+  api:
+    volumes:
+      - ./src:/app/src:ro
+      - ./alembic:/app/alembic:ro
+      - ./alembic.ini:/app/alembic.ini:ro
+      - ${MODELS_V4_HOST_PATH:-./models/v4}:/app/models/v4:ro
+      - ./logs:/app/logs
+    environment:
+      UVICORN_WORKERS: "1"
+      LOG_LEVEL: DEBUG
+    # Host often already has a local uvicorn on 8000 — publish Compose API on 8001.
+    ports:
+      - "8001:8000"
+
+  frontend:
+    ports:
+      - "5173:80"
+
+  migrate:
+    volumes:
+      - ./src:/app/src:ro
+      - ./alembic:/app/alembic:ro
+      - ./alembic.ini:/app/alembic.ini:ro
+
+  # Ports for postgres/redis come from docker-compose.yml (5433/6380 defaults).

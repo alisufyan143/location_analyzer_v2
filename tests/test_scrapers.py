@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 
 TARGET_POSTCODE = "OX1 1DP"
 
+pytestmark = [pytest.mark.live, pytest.mark.slow]
+
 @pytest.mark.live
 class TestLiveScrapers:
     """Live verification of all scrapers."""

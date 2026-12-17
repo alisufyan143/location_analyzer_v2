@@ -21,10 +21,15 @@ load_dotenv()
 
 class DatabaseSettings(BaseSettings):
     """Database connection settings."""
-    
-    # Runtime requires PostgreSQL (app + geo schemas). Override via DATABASE_URL.
-    url: str = "postgresql://postgres:root@localhost:5432/location_analyzer"
+
+    # Prefer DATABASE_URL in every environment. Default has no password so
+    # misconfigured production fails clearly instead of using an embedded secret.
+    # Local: set DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/location_analyzer
+    url: str = "postgresql://postgres@localhost:5432/location_analyzer"
     db_cache_ttl_days: int = 30
+    # When true, lifespan/init_db may call Base.metadata.create_all (DEV only).
+    # Production schemas must come from Alembic migrations.
+    dev_create_all: bool = False
 
     model_config = SettingsConfigDict(env_prefix="DATABASE_")
 
@@ -35,9 +40,35 @@ class APISettings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8000
     reload: bool = True
-    cors_origins: list[str] = ["*"]
+    # Explicit allowlist — override via API_CORS_ORIGINS (JSON list or comma-separated).
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
 
     model_config = SettingsConfigDict(env_prefix="API_")
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: str | list[str] | None) -> list[str]:
+        if v is None or v == "":
+            return [
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "http://localhost:3000",
+                "http://127.0.0.1:3000",
+            ]
+        if isinstance(v, str):
+            s = v.strip()
+            if s.startswith("["):
+                import json
+
+                return list(json.loads(s))
+            return [o.strip() for o in s.split(",") if o.strip()]
+        return list(v)
+
 
 
 class ScraperSettings(BaseSettings):
@@ -169,6 +200,8 @@ class Settings(BaseSettings):
     scotland: ScotlandSettings = ScotlandSettings()
     ngrok: NgrokSettings = NgrokSettings()
     logging: LoggingSettings = LoggingSettings()
+    # Optional API auth: when set, middleware requires matching X-API-Key header.
+    api_key: Optional[str] = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

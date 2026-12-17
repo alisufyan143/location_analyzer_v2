@@ -1,0 +1,43 @@
+.git
+.github
+.cursor
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+.env
+.env.*
+!.env.example
+
+# Local / large data (pull via DVC on the host; mount or restore separately)
+data/
+Dataset/
+models/
+notebooks/
+logs/
+*.db
+*.sqlite
+*.sqlite3
+dvc-storage/
+
+# Frontend build artifacts / deps (frontend has its own build context)
+frontend/node_modules
+frontend/dist
+
+# Docs & plans not needed in the image
+docs/
+*.md
+!README.md
+
+# Tests / CI not needed at runtime
+tests/
+.tmp
+tmp/
+agent-tools/
+agent-transcripts/

@@ -33,8 +33,6 @@ function App() {
         from_year: dateRange.from_year || null,
         to_month: dateRange.to_month || null,
         to_year: dateRange.to_year || null,
-        inflate_sales: dateRange.inflate_sales ?? false,
-        inflate_amount: dateRange.inflate_amount ?? null,
         is_logistics_strike: dateRange.is_logistics_strike ?? false,
         is_delivery_crackdown: dateRange.is_delivery_crackdown ?? false,
         inferred_brand_override: dateRange.inferred_brand_override ?? null,

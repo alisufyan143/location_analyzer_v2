@@ -48,8 +48,6 @@ export default function PredictionForm({ onPredict, isLoading }) {
         onPredict(postcode, branchName, {
             from_month: fromMonth, from_year: fromYear,
             to_month: toMonth, to_year: toYear,
-            inflate_sales: false,
-            inflate_amount: null,
             // V4 Advanced Defaults (Zero-Input AI)
             is_logistics_strike: false,
             is_delivery_crackdown: false,

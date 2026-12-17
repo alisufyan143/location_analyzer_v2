@@ -1,0 +1,87 @@
+name: CD (VM skeleton)
+
+# Skeleton only — does not deploy until repository secrets are configured.
+# Intended remote steps: SSH → docker compose pull/up on the target VM.
+# Do not invent real hosts; set secrets in GitHub Environments.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Logical environment label (staging|production)"
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      run_smoke:
+        description: "Run smoke_prod.sh against SMOKE_BASE_URL after deploy"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches: [main, master]
+    paths:
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "frontend/Dockerfile"
+      - "src/**"
+      - "frontend/src/**"
+      - ".github/workflows/cd-vm.yml"
+
+jobs:
+  deploy-skeleton:
+    name: Documented SSH compose deploy
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require deploy secrets (placeholders)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          echo "CD skeleton — configure repository/environment secrets before enabling real deploy:"
+          echo "  DEPLOY_HOST       # e.g. staging.example.com (placeholder until set)"
+          echo "  DEPLOY_USER       # SSH user"
+          echo "  DEPLOY_SSH_KEY    # private key PEM"
+          echo "  DEPLOY_PATH       # remote path containing docker-compose.yml"
+          echo "  SMOKE_BASE_URL    # optional, e.g. https://api.example.com"
+          if [ -z "${DEPLOY_HOST}" ] || [ -z "${DEPLOY_USER}" ] || [ -z "${DEPLOY_SSH_KEY}" ]; then
+            echo "::notice::Deploy secrets not set — skipping remote SSH (skeleton OK)."
+            echo "SKIP_DEPLOY=1" >> "$GITHUB_ENV"
+          else
+            echo "SKIP_DEPLOY=0" >> "$GITHUB_ENV"
+          fi
+
+      - name: SSH docker compose pull/up (when secrets present)
+        if: env.SKIP_DEPLOY == '0'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.DEPLOY_PATH }}"
+            # Expected remote workflow (Phase 4):
+            #   git pull  OR  docker compose pull
+            #   docker compose up -d
+            docker compose pull || true
+            docker compose up -d
+            docker compose ps
+
+      - name: Post-deploy smoke (optional)
+        if: env.SKIP_DEPLOY == '0' && github.event.inputs.run_smoke == 'true'
+        env:
+          BASE_URL: ${{ secrets.SMOKE_BASE_URL }}
+        run: |
+          if [ -z "${BASE_URL}" ]; then
+            echo "::warning::SMOKE_BASE_URL secret empty — skip smoke."
+            exit 0
+          fi
+          chmod +x scripts/smoke_prod.sh
+          BASE_URL="$BASE_URL" PREDICT=0 ./scripts/smoke_prod.sh

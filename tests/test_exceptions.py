@@ -7,6 +7,8 @@ and can carry relevant context information.
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 from location_analyzer.exceptions import (
     LocationAnalyzerError,
     ScraperError,

@@ -4,6 +4,34 @@ The backend exposes a single, highly-optimized RPC-style endpoint serving as the
 
 ---
 
+## `GET /health`
+
+Liveness/readiness snapshot used by smoke scripts and load balancers.
+
+```json
+{
+  "status": "healthy",
+  "model_loaded": true,
+  "model_version": "v4",
+  "db": "ok",
+  "redis": "not_configured"
+}
+```
+
+| Field | Description |
+| :--- | :--- |
+| `status` | `healthy` (model + db), `degraded` (model up, db not ok), `unhealthy` (model missing) |
+| `model_loaded` | Whether the V4 ensemble finished loading |
+| `model_version` | Artifact label (currently `"v4"`) when loaded |
+| `db` | `ok` \| `error` \| `unknown` |
+| `redis` | `not_configured` until Phase 2 caching |
+
+## `GET /metrics`
+
+Prometheus exposition (Phase 4 middleware). Not required for product features.
+
+---
+
 ## `POST /predict`
 
 Triggers real-time web-scraping for a specific location, feeds the extracted data into the XGBoost model, and returns a 12-month trailing sales forecast.

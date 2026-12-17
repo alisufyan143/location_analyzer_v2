@@ -1,306 +1,32 @@
-import asyncio
-import calendar
 import logging
-from datetime import datetime
-from fastapi import APIRouter, HTTPException, Request
+
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
-from location_analyzer.api.schemas import PredictRequest, PredictResponse, TimeSeriesPrediction, GranularTimeSeries, PlotExportRequest
-from location_analyzer.pipeline.inference_pipeline import InferencePipeline
-from location_analyzer.data.repository import PostcodeRepository
-from location_analyzer.data.models import BranchMaturity
-from location_analyzer.utils.calendar_utils import CalendarUtility
-from location_analyzer.utils.brand_matcher import BrandMatcher
-from sqlalchemy import func
+
+from location_analyzer.api.deps import get_predict_service
+from location_analyzer.api.schemas import PredictRequest, PredictResponse, PlotExportRequest
+from location_analyzer.application.predict_service import PredictError, PredictService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
-def _get_session_factory(request: Request):
-    return getattr(request.app.state, "session_factory", None)
-
-
-# ── Route-level phase logging ─────────────────────────────────────────────
-
-def _log_phase(phase: str, name: str, detail: str) -> None:
-    logger.info("\n  [PHASE %s] %s\n  %s", phase, name, detail)
-
-
 @router.post("/predict", response_model=PredictResponse)
-async def predict_sales(request_body: PredictRequest, request: Request):
+async def predict_sales(
+    request_body: PredictRequest,
+    predict_service: PredictService = Depends(get_predict_service),
+):
     """
-    Predict sales: use DB if we have features for this postcode, else scrape then persist.
-    Never holds a DB connection during scraping or model inference (no bottleneck).
+    Predict sales: use app DB cache if present, else offline UnitedResolver, then V4 ensemble.
+    Never holds a DB connection during resolve or model inference.
     """
-    model_service = request.app.state.model_service
-    if not model_service:
-        raise HTTPException(status_code=500, detail="PredictionService is offline.")
-
-    postcode = request_body.postcode.upper().strip()
-
-    logger.info(
-        "\n"
-        "╔══════════════════════════════════════════════════════════╗\n"
-        "║  /predict  REQUEST RECEIVED                              ║\n"
-        "╚══════════════════════════════════════════════════════════╝\n"
-        "  INPUT  postcode=%s  branch=%s  range=%s/%s to %s/%s",
-        postcode, request_body.branch_name or "(none)",
-        request_body.from_month, request_body.from_year,
-        request_body.to_month, request_body.to_year
-    )
-
-    session_factory = _get_session_factory(request)
-    features        = None
-    display_data    = {}
-
-    # ── Phase R1: DB Cache Lookup ─────────────────────────────────────────────
-    source_type = "live_scrape"
-    
-    _log_phase("R1", "DB Cache Lookup", f"postcode={postcode}")
-    if session_factory and not request_body.force_refresh:
-        with session_factory() as session:
-            repo     = PostcodeRepository(session)
-            features = repo.get_features_for_postcode(postcode)
-
-    if features is not None:
-        # DB hit — load rich display data
-        _log_phase("R1b", "Load Display Data from DB", f"postcode={postcode}")
-        if session_factory:
-            with session_factory() as session:
-                repo = PostcodeRepository(session)
-                display_data = repo.get_display_data(postcode)
-        source_type = "database_cache"
-        logger.info("  [PHASE R1] DB HIT -- skipping live scrape")
-    else:
-        # DB miss — run scrapers
-        _log_phase("R2", "Live Scraping Pipeline", f"postcode={postcode}")
-        pipeline = InferencePipeline()
-        features = await asyncio.to_thread(pipeline.run, postcode)
-        if not features:
-            raise HTTPException(status_code=404, detail=f"Could not extract any data for postcode: {postcode}")
-
-        # Extract rich display data before persists
-        display_data = features.pop("_display", {})
-
-        # ── Phase R3: Persist to DB ───────────────────────────────────────────
-        _log_phase("R3", "Persist to DB", f"postcode={postcode}")
-        
-        # Dual-validation check: Don't poison the DB cache if scrapers failed or choked
-        demographics_valid = features.get("population", 0) > 0 and features.get("de") is not None
-        crystalroof_valid = "transport" in display_data and isinstance(display_data["transport"], dict)
-        
-        if demographics_valid and crystalroof_valid:
-            if session_factory:
-                with session_factory() as session:
-                    repo = PostcodeRepository(session)
-                    repo.save_scraped_result(postcode, features, display_data=display_data)
-                    session.commit()
-                logger.info("  [PHASE R3] DB write complete")
-        else:
-            logger.warning("  [PHASE R3] Scrape returned partial or missing critical data. Bypassing Cache/DB.")
-
-    if request_body.branch_name:
-        features["Branch Name"] = request_body.branch_name
-
-    # ── Phase R5: ML Inference (user-defined date range) ──────────────────────
-    _log_phase("R5", "V3 ML Model Inference", f"features_count={len(features)}")
-
-    import pandas as pd
-    from datetime import timedelta
-    import calendar
-
-    now = datetime.now()
-
-    # ── Resolve date range from request or use sensible defaults ──────────────
-    # ── Resolve date range from request or use sensible defaults ──────────────
-    from_month = request_body.from_month or now.month
-    from_year  = request_body.from_year  or now.year
-    
-    # Smart Default Target:
-    # If from_year is in the past (historical backtesting), default to 12 months from THAT start.
-    # Otherwise, default to 12 months from NOW.
-    if request_body.from_year and request_body.from_year < now.year:
-        _base_start = datetime(from_year, from_month, 1)
-        _default_end = _base_start + pd.DateOffset(months=12)
-    else:
-        _default_end = now + pd.DateOffset(months=12)
-
-    to_month = request_body.to_month or _default_end.month
-    to_year  = request_body.to_year  or _default_end.year
-
-    # Build start (1st of from_month) and end (last day of to_month)
-    range_start = datetime(from_year, from_month, 1)
-    range_end   = datetime(to_year, to_month, 1) + pd.DateOffset(months=1) - timedelta(days=1)
-
-    # Validate: end must be after start
-    if range_end < range_start:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail="'To' date must be after 'From' date.")
-
-    _log_phase("R5a", "Date Range Resolved",
-               f"from={from_year}-{from_month:02d} to={to_year}-{to_month:02d} "
-               f"({int((range_end - range_start).days)} days)")
-
-    # 1. Generate all daily dates across the range
-    daily_dates = []
-    curr = range_start
-    while curr <= range_end:
-        daily_dates.append(curr)
-        curr += timedelta(days=1)
-    # 2. Determine Case-Specific Context
-    inferred_brand = request_body.inferred_brand_override
-    if not inferred_brand:
-        inferred_brand = BrandMatcher.get_brand_id(request_body.branch_name)
-    
-    situational = {
-        "is_logistics_strike": int(request_body.is_logistics_strike),
-        "is_delivery_crackdown": int(request_body.is_delivery_crackdown)
-    }
-
-    # --- FETCH DYNAMIC MATURITY FROM DB (Robust Identity Match) ---
-    base_days_since_open = request_body.days_since_open if request_body.days_since_open is not None else 1000
-    anchor_date = None
-    found_anchor = False
-    
-    if session_factory:
-        with session_factory() as session:
-            pc_norm = postcode.replace(" ", "").upper()
-            req_brand_id = BrandMatcher.get_brand_id(request_body.branch_name)
-            
-            # Query all branches at this postcode (Normalizing spaces in DB)
-            maturity_records = session.query(BranchMaturity).filter(
-                func.upper(func.replace(BranchMaturity.postcode, " ", "")) == pc_norm
-            ).all()
-            
-            # Find identity match via BrandMatcher
-            if req_brand_id != "Unknown":
-                for rec in maturity_records:
-                    db_brand_id = BrandMatcher.get_brand_id(rec.branch_name)
-                    if db_brand_id == req_brand_id:
-                        base_days_since_open = rec.base_days_since_open
-                        anchor_date = rec.last_known_date
-                        found_anchor = True
-                        logger.info("  [MATURITY] DB Anchor Hit (Brand Match): '%s' matched '%s' at %s", 
-                                    request_body.branch_name, rec.branch_name, postcode)
-                        break
-            
-            if not found_anchor:
-                # Fallback: Strict Name Match for "Unknown" brands if they exist
-                for rec in maturity_records:
-                    if rec.branch_name.strip().lower() == request_body.branch_name.strip().lower():
-                        base_days_since_open = rec.base_days_since_open
-                        anchor_date = rec.last_known_date
-                        found_anchor = True
-                        logger.info("  [MATURITY] DB Anchor Hit (Strict Name Match): '%s' at %s", 
-                                    request_body.branch_name, postcode)
-                        break
-
-    # Predict the requested brand only (no competitor swap / stimulus / inflation)
-    logger.info(
-        "  [PREDICT] brand=%s maturity_anchor=%s base_days=%s",
-        inferred_brand, found_anchor, base_days_since_open,
-    )
-
-    pred_features = []
-    for d in daily_dates:
-        if anchor_date:
-            delta_days = (d - anchor_date).days
-            rolling_maturity = max(0, base_days_since_open + delta_days)
-        else:
-            delta_days = (d - range_start).days
-            rolling_maturity = max(0, base_days_since_open + delta_days)
-
-        f_day = features.copy()
-        f_day.update(CalendarUtility.get_features_for_date(d, situational))
-        f_day["Inferred_Brand"] = inferred_brand
-        f_day["Days_Since_Open"] = rolling_maturity
-        pred_features.append(f_day)
-
-    raw_preds = model_service.predict(pred_features)
-
-    # 4. Build daily time series
-    daily_ts = []
-    daily_pred_map = {}
-    for d, p in zip(daily_dates, raw_preds):
-        date_str = d.strftime("%Y-%m-%d")
-        daily_ts.append(TimeSeriesPrediction(date=date_str, predicted_sales=round(p, 2)))
-        daily_pred_map[date_str] = p
-
-    # 5. Build weekly sequence: Monday-based weeks within range
-    weekly_ts = []
-    # Start from the Monday of the week that contains range_start
-    curr_week_start = range_start - timedelta(days=range_start.weekday())
-    while curr_week_start <= range_end:
-        week_sum = 0
-        for i in range(7):
-            day     = curr_week_start + timedelta(days=i)
-            day_str = day.strftime("%Y-%m-%d")
-            # Use nearest available prediction if day falls outside range
-            rate = daily_pred_map.get(day_str, raw_preds[0] if raw_preds else 0)
-            week_sum += rate
-        weekly_ts.append(TimeSeriesPrediction(
-            date=curr_week_start.strftime("%Y-%m-%d"),
-            predicted_sales=round(week_sum, 2)
-        ))
-        curr_week_start += timedelta(days=7)
-
-    # 6. Build monthly sequence: one entry per calendar month in the range
-    monthly_ts = []
-    month_cursor = datetime(from_year, from_month, 1)
-    end_of_range = datetime(to_year, to_month, 1)
-    while month_cursor <= end_of_range:
-        y, m = month_cursor.year, month_cursor.month
-        # Sum all daily predictions that fall in this year-month
-        month_sum = sum(
-            p for d, p in zip(daily_dates, raw_preds)
-            if d.year == y and d.month == m
-        )
-        _, days_in_month  = calendar.monthrange(y, m)
-        days_predicted    = sum(1 for d in daily_dates if d.year == y and d.month == m)
-        if days_predicted > 0:
-            # Scale to full calendar month for apples-to-apples comparison
-            month_total = (month_sum / days_predicted) * days_in_month
-        else:
-            month_total = 0
-        monthly_ts.append(TimeSeriesPrediction(
-            date=month_cursor.strftime("%b %Y"),
-            predicted_sales=round(month_total, 2)
-        ))
-        month_cursor = (month_cursor + pd.DateOffset(months=1)).to_pydatetime()
-
-    time_series = GranularTimeSeries(daily=daily_ts, weekly=weekly_ts, monthly=monthly_ts)
+    try:
+        return await predict_service.predict(request_body)
+    except PredictError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message) from e
 
 
-    logger.info(
-        "  [PHASE R5] Inference complete -- 12 months predicted (Monthly/Weekly/Daily generated)\n"
-        "  MONTHLY PREDICTIONS:\n%s",
-        "\n".join(f"    {ts.date}: £{ts.predicted_sales:>10,.2f}" for ts in monthly_ts),
-    )
-
-    # ── Phase R6: Stripped (Prediction Caching removed) ─────────────────────
-    # We no longer cache static predictions into SQLite. It caused stale data 
-    # bugs. High-speed RAM inference executes in ~45ms dynamically every click.
-    
-    # ── Final response ────────────────────────────────────────────────────────
-    logger.info(
-        "\n"
-        "╔══════════════════════════════════════════════════════════╗\n"
-        "║  /predict  RESPONSE SENT                                 ║\n"
-        "╚══════════════════════════════════════════════════════════╝\n"
-        "  postcode=%s  predicted_sales=£%.2f (Month 1)\n",
-        postcode,
-        monthly_ts[0].predicted_sales,
-    )
-
-    return PredictResponse(
-        postcode=postcode,
-        source=source_type,
-        predicted_sales=monthly_ts[0].predicted_sales,
-        features=features,
-        display_data=display_data,
-        time_series=time_series,
-    )
 @router.post("/export-plot", response_class=HTMLResponse)
 async def export_bokeh_plot(request_body: PlotExportRequest):
     """

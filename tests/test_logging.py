@@ -8,6 +8,8 @@ import pytest
 
 from location_analyzer.logging_config import setup_logging, get_logger
 
+pytestmark = pytest.mark.unit
+
 
 @pytest.fixture(autouse=True)
 def cleanup_logger():
