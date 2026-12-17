@@ -22,10 +22,10 @@ from location_analyzer.config import (
 class TestDatabaseSettings:
     """Tests for database configuration."""
 
-    def test_default_sqlite(self):
-        """Default database should be SQLite for development."""
-        settings = DatabaseSettings()
-        assert "sqlite" in settings.url
+    def test_default_postgres(self):
+        """Default database URL should be PostgreSQL."""
+        settings = DatabaseSettings(_env_file=None)
+        assert settings.url.startswith("postgresql")
 
     def test_custom_url(self, monkeypatch):
         """Database URL should be configurable via env var."""

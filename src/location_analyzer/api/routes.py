@@ -196,24 +196,14 @@ async def predict_sales(request_body: PredictRequest, request: Request):
                                     request_body.branch_name, postcode)
                         break
 
-    # --- ENSEMBLE CONFIGURATION ---
-    if found_anchor:
-        # Known Location: Average the "Big Three" at real maturity
-        ensemble_brands = ["Maeme's", "Rio's", "Pepe's"]
-        stimulus_per_day = 0.0
-        logger.info("  [ENSEMBLE] Known Location Hit: Averaging %s (Zero Stimulus)", ensemble_brands)
-    else:
-        # New/Unknown Location: Average the top 2 competitors + Surge Stimulus 
-        ensemble_brands = ["Pepe's", "Rio's"]
-        stimulus_per_day = 10500.0 / 7.0  # £1,500/day
-        logger.info("  [ENSEMBLE] New Location Miss: Averaging %s (+£10,500/week Stimulus)", ensemble_brands)
+    # Predict the requested brand only (no competitor swap / stimulus / inflation)
+    logger.info(
+        "  [PREDICT] brand=%s maturity_anchor=%s base_days=%s",
+        inferred_brand, found_anchor, base_days_since_open,
+    )
 
-    # 3. Prepare Multi-Brand Feature Clones for every single day
     pred_features = []
-    # We store the mapping so we can average them later
-    # Format: { date_index: [pred1, pred2, ... ] }
     for d in daily_dates:
-        # --- ROLLING TIME-SERIES MATURITY (Shared for all brands in ensemble) ---
         if anchor_date:
             delta_days = (d - anchor_date).days
             rolling_maturity = max(0, base_days_since_open + delta_days)
@@ -221,44 +211,13 @@ async def predict_sales(request_body: PredictRequest, request: Request):
             delta_days = (d - range_start).days
             rolling_maturity = max(0, base_days_since_open + delta_days)
 
-        for brand in ensemble_brands:
-            f_brand = features.copy()
-            
-            # Inject Temporal Flags from CalendarUtility
-            temporal_flags = CalendarUtility.get_features_for_date(d, situational)
-            f_brand.update(temporal_flags)
-            
-            # Inject Contextual Metadata
-            f_brand["Inferred_Brand"] = brand
-            f_brand["Days_Since_Open"] = rolling_maturity
-            
-            pred_features.append(f_brand)
+        f_day = features.copy()
+        f_day.update(CalendarUtility.get_features_for_date(d, situational))
+        f_day["Inferred_Brand"] = inferred_brand
+        f_day["Days_Since_Open"] = rolling_maturity
+        pred_features.append(f_day)
 
-    # 4. Batch predict all N-brand clones using the V4 Ensemble
-    all_raw_preds = model_service.predict(pred_features)
-
-    # 5. Aggregate: Average the N-brand results back into a single daily timeline
-    num_brands = len(ensemble_brands)
-    raw_preds = []
-    for i in range(len(daily_dates)):
-        # Extract the N predictions for this specific day
-        day_start_idx = i * num_brands
-        day_end_idx = day_start_idx + num_brands
-        day_brand_preds = all_raw_preds[day_start_idx:day_end_idx]
-        
-        # Calculate the ensemble average for the day
-        daily_avg = sum(day_brand_preds) / num_brands
-        
-        # Apply the New Location Stimulus (if active)
-        final_daily = daily_avg + stimulus_per_day
-        raw_preds.append(final_daily)
-
-    # 3.6 Apply user-defined inflation if toggled on manually in request
-    if request_body.inflate_sales and request_body.inflate_amount:
-        WEEKLY_INFLATION = float(request_body.inflate_amount)
-        DAILY_INFLATION = WEEKLY_INFLATION / 7.0
-        raw_preds = [p + DAILY_INFLATION for p in raw_preds]
-        logger.info("  [PHASE R5] Sales inflation ACTIVE: +£%.2f/day (£%.0f/week)", DAILY_INFLATION, WEEKLY_INFLATION)
+    raw_preds = model_service.predict(pred_features)
 
     # 4. Build daily time series
     daily_ts = []

@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure data dir exists (for SQLite file at data/location_analyzer.db)
+    # Ensure data/log dirs exist (models, caches, logs)
     settings.paths.ensure_dirs()
 
     # Database: create tables and session factory (short-lived sessions per request)
