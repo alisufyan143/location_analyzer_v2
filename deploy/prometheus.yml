@@ -1,0 +1,12 @@
+# Optional Prometheus scrape config for Phase 4 monitoring compose.
+# Point targets at the Compose service name for the API (default: backend:8000).
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: location-analyzer-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]

@@ -16,10 +16,8 @@ import os
 from pathlib import Path
 from typing import Dict, Any, Optional
 
-import psycopg2
-from psycopg2.extras import RealDictCursor
-
 from location_analyzer.config import settings
+from location_analyzer.data.database import get_raw_connection
 from location_analyzer.data.scotland_resolver import ScotlandResolver
 
 logger = logging.getLogger(__name__)
@@ -57,17 +55,17 @@ class UnitedResolver:
         self._scotland_resolver = None
 
     def _get_conn(self):
-        """Lazy Postgres connection (schemas geo + app)."""
-        if self._conn is None or self._conn.closed:
+        """
+        Checkout a connection from the shared SQLAlchemy pool.
+
+        RealDict-style row access is provided by database.get_raw_connection().
+        Call close() to return the connection to the pool.
+        """
+        if self._conn is None or getattr(self._conn, "closed", True):
             try:
-                self._conn = psycopg2.connect(
-                    settings.database.url,
-                    cursor_factory=RealDictCursor,
-                    options="-csearch_path=geo,app,public",
-                )
-                self._conn.autocommit = True
+                self._conn = get_raw_connection()
             except Exception as e:
-                logger.error("Failed to connect to Postgres geo/app DB: %s", e)
+                logger.error("Failed to checkout Postgres connection from pool: %s", e)
                 return None
         return self._conn
 
@@ -591,9 +589,14 @@ class UnitedResolver:
         return str(i_decile)
 
     def close(self):
+        """Return pooled connection to SQLAlchemy; drop Scotland child that shared it."""
         if self._conn:
-            self._conn.close()
+            try:
+                self._conn.close()
+            except Exception:
+                pass
             self._conn = None
+        self._scotland_resolver = None
 
     def __enter__(self): return self
     def __exit__(self, *args): self.close()

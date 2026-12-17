@@ -8,6 +8,8 @@ import pytest
 
 from location_analyzer.data.cache import CacheManager
 
+pytestmark = pytest.mark.unit
+
 
 @pytest.fixture
 def cache(tmp_path):

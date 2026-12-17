@@ -10,10 +10,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-import psycopg2
-from psycopg2.extras import RealDictCursor
-
 from location_analyzer.config import settings
+from location_analyzer.data.database import get_raw_connection
 
 logger = logging.getLogger(__name__)
 
@@ -33,15 +31,11 @@ class ScotlandResolver:
         self._local_conn = None
 
     def _get_conn(self) -> Any:
+        """Use shared UnitedResolver conn when provided; else checkout from SQLAlchemy pool."""
         if self._external_conn:
             return self._external_conn
         if self._local_conn is None or getattr(self._local_conn, "closed", True):
-            self._local_conn = psycopg2.connect(
-                settings.database.url,
-                cursor_factory=RealDictCursor,
-                options="-csearch_path=geo,app,public",
-            )
-            self._local_conn.autocommit = True
+            self._local_conn = get_raw_connection()
         return self._local_conn
 
     def is_scottish(self, postcode: str) -> bool:

@@ -1,3 +1,4 @@
+import hashlib
 import joblib
 import os
 import pandas as pd
@@ -10,6 +11,28 @@ from location_analyzer.utils.brand_matcher import BrandMatcher
 from typing import Dict, Any, List, Optional
 from sklearn.base import BaseEstimator, RegressorMixin
 from pytorch_tabnet.tab_model import TabNetRegressor
+
+
+def resolve_model_version(model_dir: str) -> str:
+    """
+    Stable model version from prod_ensemble_weights.json content + mtime.
+
+    Format: v4-<8 hex chars> so /health and PredictResponse stay comparable
+    across restarts without embedding secrets.
+    """
+    weight_path = os.path.join(model_dir, "prod_ensemble_weights.json")
+    h = hashlib.sha256()
+    if os.path.exists(weight_path):
+        with open(weight_path, "rb") as f:
+            h.update(f.read())
+        try:
+            mtime = str(os.path.getmtime(weight_path)).encode()
+            h.update(mtime)
+        except OSError:
+            pass
+    else:
+        h.update(model_dir.encode())
+    return f"v4-{h.hexdigest()[:8]}"
 
 # Ensure transformers return DataFrames to preserve feature names correctly
 sklearn.set_config(transform_output="pandas")
@@ -136,7 +159,9 @@ class PredictionService:
         self.ensemble = None
         self.cpi_df = None
         self.base_cpi = 144.03  # 2024 Average CPI (Baseline for V4 training)
+        self.model_version = resolve_model_version(model_dir)
         self._load_artifacts()
+        logger.info("V4 model_version=%s", self.model_version)
 
     def _load_artifacts(self):
         """Load the preprocessor and the ensemble container."""

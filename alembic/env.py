@@ -16,7 +16,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from location_analyzer.config import settings  # noqa: E402
-from location_analyzer.data.database import Base  # noqa: E402
+from location_analyzer.data.database import Base, normalize_database_url  # noqa: E402
 import location_analyzer.data.models  # noqa: E402, F401  — register ORM tables
 
 config = context.config
@@ -24,8 +24,9 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Prefer runtime DATABASE_URL from .env / environment over alembic.ini placeholder
-config.set_main_option("sqlalchemy.url", settings.database.url)
+# Prefer runtime DATABASE_URL from .env / environment over alembic.ini placeholder.
+# Force psycopg2 dialect (SQLAlchemy 2.1+ maps plain postgresql:// to psycopg v3).
+config.set_main_option("sqlalchemy.url", normalize_database_url(settings.database.url))
 
 target_metadata = Base.metadata
 

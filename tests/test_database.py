@@ -10,7 +10,6 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
-from location_analyzer.config import settings
 from location_analyzer.data.database import Base, create_db_engine, create_session_factory, init_db
 from location_analyzer.data.models import (
     Postcode, Demographics, SalesData, GoogleMapsPlace,
@@ -20,15 +19,15 @@ from location_analyzer.data.models import (
 from location_analyzer.data.repository import PostcodeRepository
 from location_analyzer.exceptions import DatabaseConnectionError, PostcodeNotFoundError
 
+pytestmark = [pytest.mark.integration, pytest.mark.slow]
+
 
 # ─── Fixtures ───────────────────────────────────────────────
 
 
 @pytest.fixture
-def engine():
+def engine(require_postgres):
     """PostgreSQL engine (requires DATABASE_URL / local location_analyzer DB)."""
-    if not settings.database.url.startswith("postgresql"):
-        pytest.skip("DATABASE_URL must be PostgreSQL")
     eng = create_db_engine()
     return eng
 
@@ -77,8 +76,8 @@ class TestDatabaseEngine:
         assert expected.issubset(table_names)
 
     def test_init_db_with_explicit_engine(self, engine):
-        """init_db should not fail when called on an already-initialized engine."""
-        init_db(engine=engine)
+        """init_db with force_create should not fail on an already-initialized engine."""
+        init_db(engine=engine, force_create=True)
 
     def test_sqlite_url_rejected(self):
         """create_db_engine must reject SQLite at runtime."""

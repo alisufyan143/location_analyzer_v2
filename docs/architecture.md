@@ -1,32 +1,51 @@
-# Location Analyzer v2 — Global Architecture
+# Location Analyzer — Architecture (module map)
 
-## System Overview
+**Style:** Modular monolith (FastAPI) + React SPA. PostgreSQL (`app` + `geo` + PostGIS).
 
-Location Analyzer v2 is a decoupled, full-stack ML application. It utilizes separate microservices for data extraction, inference generation, and data visualization.
+## Package map
 
-│.co.uk URLs   │                  │.pkl Artifacts│
-└──────────────┘                  └──────────────┘
+```text
+src/location_analyzer/
+├── api/                 # HTTP adapters only
+│   ├── main.py          # Lifespan, CORS allowlist, API key + request-ID middleware
+│   ├── deps.py          # FastAPI Depends: session factory, model, PredictService
+│   ├── routes.py        # Thin /predict + /export-plot
+│   └── schemas.py       # Pydantic request/response
+├── application/         # Use-case orchestration
+│   └── predict_service.py   # R1–R5: cache → offline resolve → persist → V4 infer
+├── pipeline/            # Offline feature assembly (UnitedResolver)
+├── data/                # One SQLAlchemy engine/pool for app + geo
+│   ├── database.py      # Engine, sessions, get_raw_connection() for resolvers
+│   ├── repository.py    # app.* ORM cache
+│   ├── united_resolver.py / scotland_resolver.py  # geo.* via shared pool
+│   └── models.py
+├── ml/predict.py        # V4 ensemble + model_version
+├── utils/               # BrandMatcher, CalendarUtility
+├── scrapers/            # LEGACY — not on /predict hot path
+└── config.py            # Settings (DATABASE_URL, API_CORS_ORIGINS, API_KEY, …)
 ```
 
-## 1. The Frontend (Phase 5.2)
-Built entirely in React using the Vite bundler.
-*   **Styling**: Pure Vanilla CSS system (`index.css`) supporting Dark Mode and Glassmorphism without heavy UI frameworks.
-*   **State Management**: React Hooks (`useState`) tied directly to asynchronous Axios HTTP calls.
-*   **Visuals**: `Recharts` renders the 12-month sales projections as interactive Area Graphs. `React-Leaflet` renders the UK maps using custom CartoDB dark tiles.
+## /predict path
 
-## 2. The API Layer (Phase 5.1)
-Built in Python using FastAPI.
-*   **Lifespan Events**: The heavy machine learning models (`XGBoostRegressor`) and Scikit-Learn transformers (`KBinsDiscretizer`, `PowerTransformer`) are loaded exactly once into memory on server bootup via `app.state`.
-*   **Concurrency**: Uses `async/await` to handle incoming HTTP requests without blocking the event loop.
-*   **Validation**: Uses strict `Pydantic` `BaseModel` schemas to validate Postcodes before attempting database or scraper interactions.
+```text
+POST /predict
+  → deps.get_predict_service
+  → PredictService
+       R1  app cache (PostcodeRepository)
+       R2  miss → InferencePipeline → UnitedResolver (geo via SQLAlchemy pool)
+       R3  persist validated features to app.*
+       R5  maturity + calendar rows → PredictionService (V4) → PredictResponse
+            source: database_cache | offline_resolve
+            model_version: stable hash of prod_ensemble_weights.json
+```
 
-## 3. The Inference Pipeline (Phase 5)
-Orchestrates the scrapers.
-*   When `POST /predict` is hit, `InferencePipeline` spins up both `DemographicsScraper` and `CrystalRoofScraper` simultaneously.
-*   The raw results (such as `population: 20000`, `nearest_station: 'Underground'`) are merged into a single dictionary.
-*   This dictionary's keys are explicitly mapped to match the precise column names expected by the trained ML model.
+## Schema ownership
 
-## 4. The ML Engine (Phase 4)
-*   **Transformation**: The raw JSON dictionary is cast to a Pandas DataFrame. It undergoes 10 distinct mathematical transformations (Log1p, Scaling, Squaring) to match the training data state.
-*   **Time Series**: To generate the 12-month graph, the ML engine artificially injects future months into the `Date` column and runs the prediction 12 separate times in a vectorized batch.
-*   **Output**: Log predictions are reversed using `np.expm1` to return absolute GBP (£) values.
+- **Alembic only** in production. `Base.metadata.create_all` runs solely when `DATABASE_DEV_CREATE_ALL=true`.
+- Resolvers must not open long-lived ad-hoc `psycopg2.connect` — use `database.get_raw_connection()`.
+
+## Security (Phase 1)
+
+- CORS from `API_CORS_ORIGINS` (default localhost Vite/CRA).
+- Optional `API_KEY` → require `X-API-Key`.
+- Every response includes `X-Request-ID`.
