@@ -247,3 +247,6 @@ xgboost_model_without_crystal_radius_1.61_april_2025.pkl
 .dvc/tmp/
 .dvc/cache/
 /Dataset
+
+# generated script reports
+scripts/model_features_report.txt

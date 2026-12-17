@@ -1,0 +1,72 @@
+[
+    {
+        "type": "way",
+        "id": 256603290,
+        "name": "Maemes",
+        "amenity": "fast_food",
+        "cuisine": "chicken",
+        "city": "London",
+        "postcode": "SW16 1PG",
+        "street": "Streatham High Road",
+        "housenumber": "97 - 99"
+    },
+    {
+        "type": "way",
+        "id": 380942817,
+        "name": "Maeme's Piri Piri",
+        "amenity": "fast_food",
+        "cuisine": "chicken",
+        "city": "Aberdeen",
+        "postcode": "AB24 4RZ",
+        "street": "Clifton Road",
+        "housenumber": "23"
+    },
+    {
+        "type": "way",
+        "id": 696437354,
+        "name": "Maeme's",
+        "amenity": "fast_food",
+        "cuisine": "chicken",
+        "city": "Leeds",
+        "postcode": "LS6 2AD",
+        "street": "Otley Road",
+        "housenumber": "28"
+    },
+    {
+        "type": "way",
+        "id": 940172451,
+        "name": "Maeme\u2019s",
+        "amenity": "restaurant",
+        "cuisine": "chicken",
+        "city": "London",
+        "postcode": "",
+        "street": "Upper Tooting Road",
+        "housenumber": "225"
+    },
+    {
+        "type": "node",
+        "id": 10830816467,
+        "name": "Maeme's",
+        "amenity": "restaurant",
+        "cuisine": "",
+        "city": "",
+        "postcode": "",
+        "street": "",
+        "housenumber": "",
+        "lat": 51.5110178,
+        "lon": -0.3750385
+    },
+    {
+        "type": "node",
+        "id": 10992880844,
+        "name": "Maeme's Piri Piri",
+        "amenity": "fast_food",
+        "cuisine": "chicken",
+        "city": "Aldershot",
+        "postcode": "GU11 1JE",
+        "street": "Victoria Road",
+        "housenumber": "",
+        "lat": 51.2483261,
+        "lon": -0.7630393
+    }
+]
