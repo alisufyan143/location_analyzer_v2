@@ -1,0 +1,6 @@
+# Location Analyzer — DVC registry
+# Artifacts are tracked with `dvc add` (see README). Pipeline stages can be
+# wired here later for ingest/train reproducibility.
+#
+#   conda activate location_analyzer_v3
+#   dvc pull

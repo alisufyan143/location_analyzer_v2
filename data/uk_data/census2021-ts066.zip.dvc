@@ -1,0 +1,5 @@
+outs:
+- md5: 97559d4b1ec723c380ab2138a353595c
+  size: 7437823
+  hash: md5
+  path: census2021-ts066.zip

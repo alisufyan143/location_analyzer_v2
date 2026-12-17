@@ -1,0 +1,5 @@
+outs:
+- md5: ba6ce6c2ae5ecb8b04d91bf57659d099
+  size: 322580480
+  hash: md5
+  path: location_analyzer.db

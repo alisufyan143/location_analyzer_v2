@@ -1,0 +1,18 @@
+# DVC ignore — skip caches, training noise, and ephemeral files
+**/__pycache__/
+**/.pytest_cache/
+**/.ipynb_checkpoints/
+**/wandb/
+**/catboost_info/
+**/*.lock
+**/node_modules/
+frontend/dist/
+logs/
+.tmp/
+tmp/
+data/cache/
+data/output/
+data/plots/
+data/demographic_data/
+.pytest_cache/
+XAI_Diagrams/
