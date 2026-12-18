@@ -17,9 +17,9 @@ GitHub README note:
 - This file is ~4.7MB (under the 10MB free-plan upload limit) so drag-and-drop works.
 -->
 
-[![Location Analyzer demo — click to open the video](assets/demo-poster.jpg)](assets/location-analyzer-demo.mp4)
+[![Location Analyzer demo — click to open the video](assets/demo-poster.jpg)](assets/Location Analyzer Demo.mp4)
 
-**[▶ Watch demo (MP4, ~4.7 MB)](assets/location-analyzer-demo.mp4)** · 18s · 1920×1032 · recompressed with ffmpeg (CRF 18, same resolution)
+**[▶ Watch demo (MP4, ~4.7 MB)](assets/Location Analyzer Demo.mp4)** · 18s · 1920×103
 
 **What you see:** enter a postcode → offline demographics & map → predicted £ sales over time → charts (no live website scraping).
 
