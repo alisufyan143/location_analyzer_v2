@@ -8,21 +8,42 @@ import json
 import sys
 import sklearn
 from location_analyzer.utils.brand_matcher import BrandMatcher
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from sklearn.base import BaseEstimator, RegressorMixin
 from pytorch_tabnet.tab_model import TabNetRegressor
+
+# prod_* preferred; notebook export names accepted as fallback.
+_WEIGHT_CANDIDATES = ("prod_ensemble_weights.json", "ensemble_weights.json")
+_PREPROCESSOR_CANDIDATES = ("prod_preprocessor.joblib", "v4_preprocessor.joblib")
+_SKLEARN_MODEL_CANDIDATES = {
+    "lgb": ("prod_lgb_model.joblib", "lgb_model.joblib"),
+    "rf": ("prod_rf_model.joblib", "rf_model.joblib"),
+    "et": ("prod_et_model.joblib", "et_model.joblib"),
+    "xgb": ("prod_xgb_model.joblib", "xgb_model.joblib"),
+    "cat": ("prod_cat_model.joblib", "cat_model.joblib"),
+}
+_TABNET_CANDIDATES = ("prod_tabnet_model.zip", "tabnet_model.zip")
+_PRUNE_THRESHOLD = 0.005
+
+
+def _resolve_artifact(model_dir: str, candidates: Tuple[str, ...]) -> Optional[str]:
+    for name in candidates:
+        path = os.path.join(model_dir, name)
+        if os.path.exists(path):
+            return path
+    return None
 
 
 def resolve_model_version(model_dir: str) -> str:
     """
-    Stable model version from prod_ensemble_weights.json content + mtime.
+    Stable model version from ensemble weights content + mtime.
 
     Format: v4-<8 hex chars> so /health and PredictResponse stay comparable
     across restarts without embedding secrets.
     """
-    weight_path = os.path.join(model_dir, "prod_ensemble_weights.json")
+    weight_path = _resolve_artifact(model_dir, _WEIGHT_CANDIDATES)
     h = hashlib.sha256()
-    if os.path.exists(weight_path):
+    if weight_path:
         with open(weight_path, "rb") as f:
             h.update(f.read())
         try:
@@ -41,8 +62,9 @@ logger = logging.getLogger(__name__)
 
 class V4EnsembleModel(BaseEstimator, RegressorMixin):
     """
-    Production V4 Ensemble: Blends ExtraTrees, LightGBM, RandomForest, and TabNet
-    using weights defined in prod_ensemble_weights.json.
+    Production V4 Ensemble: loads members with weight ≥ 0.5% from
+    ensemble_weights.json / prod_ensemble_weights.json.
+    Current blend: TabNet + ExtraTrees (others pruned).
     """
     def __init__(self, model_dir: str):
         self.model_dir = model_dir
@@ -54,50 +76,86 @@ class V4EnsembleModel(BaseEstimator, RegressorMixin):
         """Loads all sub-models and their relative weights."""
         try:
             # 1. Load Weights
-            weight_path = os.path.join(self.model_dir, "prod_ensemble_weights.json")
-            if os.path.exists(weight_path):
+            weight_path = _resolve_artifact(self.model_dir, _WEIGHT_CANDIDATES)
+            if weight_path:
                 with open(weight_path, 'r') as f:
                     self.weights = json.load(f)
-                logger.info(f"Loaded ensemble weights: {self.weights}")
+                logger.info(
+                    "Loaded ensemble weights from %s: %s",
+                    os.path.basename(weight_path),
+                    self.weights,
+                )
             else:
-                # Default safety weights if JSON is missing
-                self.weights = {"lgb": 0.4, "rf": 0.2, "et": 0.2, "tabnet": 0.2}
-                logger.warning(f"Weights file {weight_path} not found. Using defaults.")
+                raise FileNotFoundError(
+                    "Missing ensemble weights. Tried: "
+                    + ", ".join(_WEIGHT_CANDIDATES)
+                    + f" under {self.model_dir}"
+                )
 
             # 2. Load Scikit-Learn / Boosting models
-            model_files = {
-                "lgb": "prod_lgb_model.joblib",
-                "rf": "prod_rf_model.joblib",
-                "et": "prod_et_model.joblib",
-                "xgb": "prod_xgb_model.joblib",
-                "cat": "prod_cat_model.joblib"
-            }
-            for key, filename in model_files.items():
-                path = os.path.join(self.model_dir, filename)
-                # Strict floating-point pruning threshold (0.5%)
-                weight_val = self.weights.get(f"{key}_weight", 0.0)
-                
-                if weight_val >= 0.005:
-                    if os.path.exists(path):
-                        self.models[key] = joblib.load(path)
-                        logger.info(f"Loaded {key} model (Weight: {weight_val:.4f}).")
-                    else:
-                        logger.error(f"Missing essential model: {path} (Weight {weight_val:.4f})")
+            missing_required = []
+            for key, candidates in _SKLEARN_MODEL_CANDIDATES.items():
+                weight_val = float(self.weights.get(f"{key}_weight", 0.0))
+                if weight_val < _PRUNE_THRESHOLD:
+                    logger.info(
+                        "Skipped %s model (Pruned by Meta-Ensemble, Weight: %.4f < %.3f)",
+                        key,
+                        weight_val,
+                        _PRUNE_THRESHOLD,
+                    )
+                    continue
+
+                path = _resolve_artifact(self.model_dir, candidates)
+                if path:
+                    self.models[key] = joblib.load(path)
+                    logger.info(
+                        "Loaded %s model from %s (Weight: %.4f).",
+                        key,
+                        os.path.basename(path),
+                        weight_val,
+                    )
                 else:
-                    logger.info(f"Skipped {key} model (Pruned by Meta-Ensemble, Weight: {weight_val:.4f} < 0.005)")
+                    logger.error(
+                        "Missing essential model for %s (Weight %.4f). Tried: %s",
+                        key,
+                        weight_val,
+                        ", ".join(candidates),
+                    )
+                    missing_required.append(key)
 
             # 3. Load TabNet (Special Zip Loader)
-            tabnet_weight = self.weights.get("tabnet_weight", 0.0)
-            if tabnet_weight >= 0.005:
-                tabnet_path = os.path.join(self.model_dir, "prod_tabnet_model.zip")
-                if os.path.exists(tabnet_path):
+            tabnet_weight = float(self.weights.get("tabnet_weight", 0.0))
+            if tabnet_weight >= _PRUNE_THRESHOLD:
+                tabnet_path = _resolve_artifact(self.model_dir, _TABNET_CANDIDATES)
+                if tabnet_path:
                     self.models["tabnet"] = TabNetRegressor()
                     self.models["tabnet"].load_model(tabnet_path)
-                    logger.info(f"Loaded TabNet model (Weight: {tabnet_weight:.4f}).")
+                    logger.info(
+                        "Loaded TabNet model from %s (Weight: %.4f).",
+                        os.path.basename(tabnet_path),
+                        tabnet_weight,
+                    )
                 else:
-                    logger.error(f"Missing essential model: {tabnet_path}")
+                    logger.error(
+                        "Missing essential TabNet model. Tried: %s",
+                        ", ".join(_TABNET_CANDIDATES),
+                    )
+                    missing_required.append("tabnet")
             else:
-                logger.info(f"Skipped TabNet model (Pruned by Meta-Ensemble, Weight: {tabnet_weight:.4f} < 0.005)")
+                logger.info(
+                    "Skipped TabNet model (Pruned by Meta-Ensemble, Weight: %.4f < %.3f)",
+                    tabnet_weight,
+                    _PRUNE_THRESHOLD,
+                )
+
+            if missing_required:
+                raise FileNotFoundError(
+                    "Required ensemble members missing: "
+                    + ", ".join(missing_required)
+                    + f" (dir={self.model_dir})"
+                )
+            if not self.models:
+                raise RuntimeError("No ensemble members loaded — check weights and artifacts.")
 
         except Exception as e:
             logger.error(f"Failed to initialize V4 Ensemble: {e}")
@@ -148,9 +206,9 @@ sys.modules['__main__'].V4EnsembleModel = V4EnsembleModel
 
 class PredictionService:
     """
-    V4 Prediction Service: 
-    - Applies unified prod_preprocessor.joblib (RobustScaler + Yeo-Johnson + TargetEncoding).
-    - Runs the V4EnsembleModel.
+    V4 Prediction Service:
+    - Applies unified preprocessor (RobustScaler + Yeo-Johnson + TargetEncoding).
+    - Runs the V4EnsembleModel (kept members only).
     - Handles raw £ sales conversion.
     """
     def __init__(self, model_dir: str):
@@ -166,15 +224,19 @@ class PredictionService:
     def _load_artifacts(self):
         """Load the preprocessor and the ensemble container."""
         try:
-            prep_path = os.path.join(self.model_dir, "prod_preprocessor.joblib")
-            if os.path.exists(prep_path):
+            prep_path = _resolve_artifact(self.model_dir, _PREPROCESSOR_CANDIDATES)
+            if prep_path:
                 self.preprocessor = joblib.load(prep_path)
                 # Force pandas output for name preservation through nested pipelines
                 if hasattr(self.preprocessor, "set_output"):
                     self.preprocessor.set_output(transform="pandas")
-                logger.info("Loaded V4 Preprocessor.")
+                logger.info("Loaded V4 Preprocessor from %s.", os.path.basename(prep_path))
             else:
-                raise FileNotFoundError(f"Missing V4 Preprocessor at {prep_path}")
+                raise FileNotFoundError(
+                    "Missing V4 Preprocessor. Tried: "
+                    + ", ".join(_PREPROCESSOR_CANDIDATES)
+                    + f" under {self.model_dir}"
+                )
 
             self.ensemble = V4EnsembleModel(self.model_dir)
             
