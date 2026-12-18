@@ -935,4 +935,4 @@ Client                FastAPI                 Postgres              Disk
 
 ---
 
-*End of complete system overview. For operator quick-start see `README.md`. For DB-only detail see `docs/database_design.md`. For planned evolution (modular multi-container Compose → tests → CI/CD) see the scalable Compose roadmap plan in Cursor plans — not yet implemented as of this document.*
+*End of complete system overview. For operator quick-start see `README.md`. For DB-only detail see `docs/database_design.md`.*

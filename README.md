@@ -10,16 +10,11 @@ Repo: [alisufyan143/location_analyzer_v4](https://github.com/alisufyan143/locati
 
 ## Demo
 
-<!--
-GitHub README note:
-- Relative <video src="assets/..."> is stripped by GitHub and will NOT play inline.
-- Inline playback needs a user-attachments CDN URL (Edit README on github.com → drag this MP4 in).
-- This file is ~4.7MB (under the 10MB free-plan upload limit) so drag-and-drop works.
--->
+https://github.com/alisufyan143/location_analyzer_v4/releases/download/demo-video/demo.mp4
 
-[![Location Analyzer demo — click to open the video](assets/demo-poster.jpg)](assets/Location Analyzer Demo.mp4)
+<video src="https://github.com/alisufyan143/location_analyzer_v4/releases/download/demo-video/demo.mp4" controls width="800"></video>
 
-**[▶ Watch demo (MP4, ~4.7 MB)](assets/Location Analyzer Demo.mp4)** · 18s · 1920×103
+<img src="assets/demo-anim.webp" alt="Location Analyzer demo — animated walkthrough" width="800" />
 
 **What you see:** enter a postcode → offline demographics & map → predicted £ sales over time → charts (no live website scraping).
 
