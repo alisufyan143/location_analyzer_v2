@@ -79,7 +79,7 @@ UVICORN_WORKERS=1
 
 ```bash
 dvc pull models/v4
-ls models/v4   # expect prod_*.joblib, prod_tabnet_model.zip, prod_ensemble_weights.json
+ls models/v4   # need preprocessor, et_model, tabnet_model.zip, ensemble_weights.json (prod_* names also OK)
 ```
 
 Compose mounts `${MODELS_V4_HOST_PATH}` → `/app/models/v4:ro`.

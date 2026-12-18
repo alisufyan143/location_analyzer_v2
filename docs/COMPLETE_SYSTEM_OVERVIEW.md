@@ -46,7 +46,7 @@ A user enters a UK postcode (and optionally a branch/brand and date range) in a 
 
 1. Loads or builds **location features** (demographics, transport, POI distances, display panels).
 2. Expands a **calendar-aware feature row per day** in the forecast window.
-3. Runs a **V4 meta-ensemble** (ExtraTrees + TabNet + CatBoost; other members pruned by near-zero weights).
+3. Runs a **V4 meta-ensemble** (TabNet + ExtraTrees; other members pruned by near-zero weights).
 4. Returns **daily / weekly / monthly £ sales** series plus map coordinates and rich display data.
 
 **Architectural style today:** **Modular monolith** — one FastAPI process owns HTTP, feature resolution, ML inference, and persistence. Separate React SPA. Single PostgreSQL database with schemas `app` (cache/UI) and `geo` (UK reference data + PostGIS).
@@ -173,7 +173,7 @@ Browser → POST /predict
 | Migrations | Alembic |
 | Geo DB client (resolvers) | psycopg2 + RealDictCursor |
 | Database | PostgreSQL 19 + PostGIS (local) |
-| ML | scikit-learn, joblib, pytorch-tabnet, CatBoost artifact on disk; XGB/LGB/RF present but pruned |
+| ML | scikit-learn, joblib, pytorch-tabnet; ExtraTrees + TabNet served; CatBoost/XGB/LGB/RF optional on disk (pruned) |
 | FE | React 19, Vite 7, axios, Leaflet/react-leaflet, Recharts, html2canvas, jspdf, lucide-react |
 | Map tiles | OpenStreetMap (`tile.openstreetmap.org`) + CSS dark invert |
 | Artifacts | DVC (local remote) |
@@ -553,35 +553,32 @@ This is a known architectural inconsistency for pooling, testing, and future mul
 ### 11.2 Artifacts in `models/v4/`
 
 ```
-prod_preprocessor.joblib
-prod_et_model.joblib
-prod_tabnet_model.zip
-prod_cat_model.joblib
-prod_xgb_model.joblib
-prod_lgb_model.joblib
-prod_rf_model.joblib
-prod_ensemble_weights.json
+v4_preprocessor.joblib          (or prod_preprocessor.joblib)
+et_model.joblib                 (or prod_et_model.joblib)
+tabnet_model.zip                (or prod_tabnet_model.zip)
+ensemble_weights.json           (or prod_ensemble_weights.json)
+# pruned / audit-only (optional):
+cat_model.joblib, rf_model.joblib, xgb_model.joblib, lgb_model.joblib
 ```
 
 ### 11.3 Ensemble weights (quoted from `prod_ensemble_weights.json`)
 
 ```json
 {
-  "rf_weight": 2.9783911901428683e-16,
-  "et_weight": 0.4746051829648245,
-  "xgb_weight": 2.6279447352541124e-15,
-  "cat_weight": 0.06292186210836588,
-  "lgb_weight": 2.6438292067479017e-16,
-  "tabnet_weight": 0.4624729549268064
+  "rf_weight": 9.470362041018466e-16,
+  "et_weight": 0.48156407237112775,
+  "xgb_weight": 2.820000362831515e-16,
+  "cat_weight": 1.2260165438762266e-15,
+  "lgb_weight": 2.928979513096118e-16,
+  "tabnet_weight": 0.5184359276288695
 }
 ```
 
 | Member | Approx weight | Loaded? (≥ 0.005) |
 |--------|---------------|-------------------|
-| ExtraTrees | ~47.46% | Yes |
-| TabNet | ~46.25% | Yes |
-| CatBoost | ~6.29% | Yes |
-| RF / XGB / LGB | ~0 | Pruned (files kept on disk / DVC) |
+| TabNet | ~51.84% | Yes |
+| ExtraTrees | ~48.16% | Yes |
+| CatBoost / RF / XGB / LightGBM | ~0 | Pruned (files may remain on disk for audit) |
 
 ### 11.4 Prediction math
 
@@ -853,7 +850,7 @@ Conda + local Postgres + DVC + uvicorn + Vite as in README.
 7. **Fat controller:** `routes.py` ~600 LOC owns business workflow
 8. **V4 vs V3 calendar:** `is_month_start` day==1 vs historical ≤3
 9. **Frontend inflate fields** still sent
-10. **CatBoost** used but may need env packages beyond declared deps
+10. **CatBoost** pruned from serving blend (weight ~ 0); optional audit artifact only
 11. **GiST indexes** exist; resolvers mostly bbox/haversine not KNN `<->`
 12. **No model version** exposed on health/response
 13. **Tests/docs** partially stale (`database_schema.md`)
